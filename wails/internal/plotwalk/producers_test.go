@@ -110,6 +110,43 @@ func TestLocationSpokenBindsToSpeaker(t *testing.T) {
 	}
 }
 
+func TestLocationProperNoun(t *testing.T) {
+	text := "They met at Vinnie's for lunch, then walked into The Rusty Anchor."
+	facts := factsOfType(extract(t, text), "setting.location")
+	objects := map[string]bool{}
+	for _, fact := range facts {
+		if fact.Qualifier != "proper" {
+			t.Fatalf("proper place missing qualifier: %+v", fact)
+		}
+		objects[fact.Object] = true
+	}
+	if !objects["Vinnie's"] || !objects["The Rusty Anchor"] {
+		t.Fatalf("proper places: %+v", facts)
+	}
+}
+
+func TestLocationProperStoplist(t *testing.T) {
+	text := "The trial resumed in March. He prayed in English at Christmas."
+	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
+		t.Fatalf("calendar and language words became places: %+v", facts)
+	}
+}
+
+func TestLocationBareRosterNameIsNotAPlace(t *testing.T) {
+	text := "She glared at Mara."
+	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
+		t.Fatalf("a character after a preposition became a place: %+v", facts)
+	}
+}
+
+func TestLocationRosterPossessiveIsAPlace(t *testing.T) {
+	text := "They met at Mara's after dark."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Mara's" {
+		t.Fatalf("possessive place facts: %+v", facts)
+	}
+}
+
 func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
 	text := "Mara sat in the dark, at a loss, in the morning light."
 	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {

@@ -4,7 +4,16 @@ import (
 	"regexp"
 	"strings"
 	"unicode"
+
+	"draftline/internal/entityresolution"
 )
+
+// isHonorificWord reports whether a lowercase token is a title or its
+// abbreviation.
+func isHonorificWord(lower string) bool {
+	trimmed := strings.TrimSuffix(lower, ".")
+	return entityresolution.DefaultHonorifics[trimmed] || entityresolution.IsHonorificAbbrev(trimmed)
+}
 
 // Cue lexicons, seeded from internal/indexing/evidence.go and
 // internal/continuity but owned here: evidence stays frozen for backward
@@ -43,6 +52,27 @@ var (
 	// possessivePlaceRe matches the place phrase after a roster possessive:
 	// the "'s workshop" in "Quill's workshop".
 	possessivePlaceRe = regexp.MustCompile(`^['’]s\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+
+	// properPlaceRe: a preposition followed by a run of capitalized tokens —
+	// a named place the place-noun lexicon cannot know ("at Vinnie's",
+	// "into The Rusty Anchor"). Precision comes from the filters in
+	// properLocation, not the pattern.
+	properPlaceRe = regexp.MustCompile(`\b(?:in|into|inside|at|near|outside|behind|beyond|toward|towards)\s+(?:the\s+)?(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})`)
+)
+
+// properPlaceStop are capitalized words that follow a preposition without
+// being places: calendar terms, deities, languages.
+var properPlaceStop = map[string]bool{
+	"january": true, "february": true, "march": true, "april": true, "may": true, "june": true,
+	"july": true, "august": true, "september": true, "october": true, "november": true, "december": true,
+	"monday": true, "tuesday": true, "wednesday": true, "thursday": true, "friday": true, "saturday": true, "sunday": true,
+	"christmas": true, "easter": true, "thanksgiving": true, "halloween": true, "hanukkah": true, "ramadan": true,
+	"god": true, "lord": true, "jesus": true, "heaven": true,
+	"english": true, "french": true, "spanish": true, "german": true, "italian": true,
+	"russian": true, "chinese": true, "japanese": true, "latin": true, "greek": true,
+}
+
+var (
 
 	knowledgeLearnRe = regexp.MustCompile(`(?i)\b(?:learn(?:ed|t|s|ing)?|discover(?:ed|s|ing)?|found\s+out|realiz(?:ed|es|ing)|notic(?:ed|es|ing)|recogniz(?:ed|es|ing)|became\s+aware)\b`)
 	knowledgeKnowRe  = regexp.MustCompile(`(?i)\b(?:knows?|knew|underst(?:ood|ands?)|remembers?|remembered|believes?|believed|suspects?|suspected|is\s+aware|was\s+aware|were\s+aware)\b`)
