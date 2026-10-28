@@ -65,6 +65,20 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 				emitProper(ctx, &facts, seen, scene, i, match[2], match[3], place, confidence, producer)
 			}
 		}
+		// Predication: a sentence opening with a proper noun that sits,
+		// stands or looms somewhere introduces a place. Tighter than the
+		// preposition rule: the phrase must be possessive or NER-endorsed,
+		// or a lone capitalized subject doing the sitting is a person.
+		if match := placePredicationRe.FindStringSubmatchIndex(sent.Text); match != nil &&
+			sent.Kind == "narration" && locativePrepRe.MatchString(sent.Text[match[1]:]) &&
+			!overlapsAny(claimed, match[2], match[3]) {
+			if place, confidence, producer, ok := properLocation(ctx, i, sent.Text, match); ok {
+				possessive := strings.HasSuffix(sent.Text[match[2]:match[3]], "'s") || strings.HasSuffix(sent.Text[match[2]:match[3]], "’s")
+				if possessive || producer == "ner:place" {
+					emitProper(ctx, &facts, seen, scene, i, match[2], match[3], place, confidence, producer)
+				}
+			}
+		}
 	}
 	return facts
 }

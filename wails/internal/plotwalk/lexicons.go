@@ -43,7 +43,15 @@ var (
 
 	// placeNouns is the curated head-noun list a location phrase must end in;
 	// prepositions alone would flag "in the dark" and "at a loss".
-	placeNouns = `(?:room|house|home|kitchen|office|hall|hallway|cell|station|yard|garden|barn|workshop|shop|store|church|chapel|school|hospital|bar|tavern|inn|motel|hotel|apartment|flat|cabin|cottage|shack|warehouse|basement|attic|garage|porch|deck|alley|street|road|bridge|dock|pier|harbor|beach|shore|forest|woods|field|meadow|clearing|cave|camp|tent|car|truck|van|train|bus|plane|boat|ship|library|courtroom|precinct|morgue|lab|laboratory|diner|cafe|restaurant|market|plaza|square|park|cemetery|graveyard|mill|mine|tower|castle|palace|courtyard|stairwell|elevator|lobby|corridor|bedroom|bathroom|parlor|study|cellar|kiln|foundry|stable|orchard|vineyard|farmhouse|lighthouse|bunker|hangar|depot|wharf|quay|rooftop|roof|balcony|terrace|den|pantry|foyer|vestibule|crypt|vault|tunnel|sewer|quarry|ridge|valley|canyon|gorge|riverbank|creek|pond|lake|marsh|swamp|moor|heath|plain|desert|dune|glacier|summit|peak|trailhead|crossroads|intersection|driveway|sidewalk|platform|concourse|terminal|gate|checkpoint|outpost|garrison|fort|fortress|keep|dungeon|throne\s+room|interrogation\s+room|waiting\s+room|engine\s+room|boiler\s+room)`
+	placeNouns = `(?:room|house|home|kitchen|office|hall|hallway|cell|station|yard|garden|barn|workshop|shop|store|church|chapel|school|hospital|bar|tavern|inn|pub|club|nightclub|bistro|grill|brewery|bakery|saloon|lounge|casino|arcade|theater|theatre|cinema|museum|gallery|gym|salon|clinic|pharmacy|bookshop|bookstore|motel|hotel|apartment|flat|cabin|cottage|shack|warehouse|basement|attic|garage|porch|deck|alley|street|road|bridge|dock|pier|harbor|beach|shore|forest|woods|field|meadow|clearing|cave|camp|tent|car|truck|van|train|bus|plane|boat|ship|library|courtroom|precinct|morgue|lab|laboratory|diner|cafe|restaurant|market|plaza|square|park|cemetery|graveyard|mill|mine|tower|castle|palace|courtyard|stairwell|elevator|lobby|corridor|bedroom|bathroom|parlor|study|cellar|kiln|foundry|stable|orchard|vineyard|farmhouse|lighthouse|bunker|hangar|depot|wharf|quay|rooftop|roof|balcony|terrace|den|pantry|foyer|vestibule|crypt|vault|tunnel|sewer|quarry|ridge|valley|canyon|gorge|riverbank|creek|pond|lake|marsh|swamp|moor|heath|plain|desert|dune|glacier|summit|peak|trailhead|crossroads|intersection|driveway|sidewalk|platform|concourse|terminal|gate|checkpoint|outpost|garrison|fort|fortress|keep|dungeon|throne\s+room|interrogation\s+room|waiting\s+room|engine\s+room|boiler\s+room)`
+
+	// placePredicationRe: a sentence that opens with a capitalized phrase
+	// doing something a building does ("O'Callaghan's sat just off the
+	// corner"). properLocation's filters decide whether the phrase is a
+	// place; the trailing locative preposition is required in code.
+	placePredicationRe = regexp.MustCompile(`^\s*(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})\s+(?:sat|stood|occupied|loomed|sprawled|nestled|squatted|rose|hunched)\b`)
+
+	locativePrepRe = regexp.MustCompile(`(?i)\b(?:in|on|at|off|across|between|beside|near|over|behind|along|above|below)\b`)
 
 	// locationRe: a preposition, an article or possessive pronoun, up to two
 	// modifiers, ending in a place noun.

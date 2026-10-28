@@ -147,6 +147,29 @@ func TestLocationRosterPossessiveIsAPlace(t *testing.T) {
 	}
 }
 
+func TestLocationPredication(t *testing.T) {
+	text := "Marlowe's sat just off the square in an old timber building."
+	facts := factsOfType(extract(t, text), "setting.location")
+	objects := map[string]bool{}
+	for _, fact := range facts {
+		objects[fact.Object] = true
+	}
+	if !objects["Marlowe's"] {
+		t.Fatalf("predicated place missed: %+v", facts)
+	}
+}
+
+func TestLocationPredicationNeedsPossessiveOrNER(t *testing.T) {
+	// A bare capitalized subject sitting somewhere is a person; Mara is in
+	// the roster and an unknown lone name has no endorsement.
+	text := "Mara sat just off the square near the gate."
+	for _, fact := range factsOfType(extract(t, text), "setting.location") {
+		if fact.Object == "Mara" {
+			t.Fatalf("a sitting character became a place: %+v", fact)
+		}
+	}
+}
+
 func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
 	text := "Mara sat in the dark, at a loss, in the morning light."
 	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
