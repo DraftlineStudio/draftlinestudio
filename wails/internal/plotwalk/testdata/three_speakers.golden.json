@@ -1,0 +1,262 @@
+[
+  {
+    "id": "c5d5be5bc4cb82d4",
+    "type": "name.form",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 0,
+    "end_offset": 4,
+    "subject_names": [
+      "Mara"
+    ],
+    "object": "Mara",
+    "qualifier": "given-presumed",
+    "confidence": 0.6,
+    "producer": "honorifics"
+  },
+  {
+    "id": "fe1a99f3bbf52452",
+    "type": "presence.enter",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 0,
+    "end_offset": 4,
+    "subject_names": [
+      "Mara"
+    ],
+    "confidence": 0.85,
+    "producer": "lexicon:transition"
+  },
+  {
+    "id": "dda2ef75323ff165",
+    "type": "name.form",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 9,
+    "end_offset": 14,
+    "subject_names": [
+      "Tobin"
+    ],
+    "object": "Tobin",
+    "qualifier": "given-presumed",
+    "confidence": 0.6,
+    "producer": "honorifics"
+  },
+  {
+    "id": "69765d0bbd1271fd",
+    "type": "presence.enter",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 9,
+    "end_offset": 14,
+    "subject_names": [
+      "Tobin"
+    ],
+    "confidence": 0.85,
+    "producer": "lexicon:transition"
+  },
+  {
+    "id": "d8211fa98657b9e0",
+    "type": "name.form",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 28,
+    "end_offset": 33,
+    "subject_names": [
+      "Quill"
+    ],
+    "object": "Quill",
+    "qualifier": "given-presumed",
+    "confidence": 0.6,
+    "producer": "honorifics"
+  },
+  {
+    "id": "e69bfdb55104b53a",
+    "type": "presence.mention",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 28,
+    "end_offset": 33,
+    "subject_names": [
+      "Quill"
+    ],
+    "qualifier": "possessive",
+    "confidence": 0.6,
+    "producer": "roster"
+  },
+  {
+    "id": "d8268086d8a214b7",
+    "type": "time.clock",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 60,
+    "end_offset": 64,
+    "object": "07:15",
+    "qualifier": "7:15",
+    "confidence": 0.9,
+    "producer": "lexicon:clock"
+  },
+  {
+    "id": "dce30222556d7b1e",
+    "type": "speech.line",
+    "chapter_index": 0,
+    "paragraph_index": 1,
+    "sentence_index": 2,
+    "start_offset": 93,
+    "end_offset": 126,
+    "subject_names": [
+      "Quill"
+    ],
+    "qualifier": "tag",
+    "confidence": 0.95,
+    "producer": "attribution:tag"
+  },
+  {
+    "id": "7cc5d1c13eb7c32b",
+    "type": "speech.unattributed",
+    "chapter_index": 0,
+    "paragraph_index": 2,
+    "sentence_index": 3,
+    "start_offset": 140,
+    "end_offset": 154,
+    "subject_names": [
+      "Quill"
+    ],
+    "qualifier": "alternation",
+    "confidence": 0.4,
+    "producer": "attribution:alternation"
+  },
+  {
+    "id": "631590647c7212d0",
+    "type": "speech.line",
+    "chapter_index": 0,
+    "paragraph_index": 3,
+    "sentence_index": 4,
+    "start_offset": 156,
+    "end_offset": 171,
+    "subject_names": [
+      "Quill"
+    ],
+    "qualifier": "tag",
+    "confidence": 0.95,
+    "producer": "attribution:tag"
+  },
+  {
+    "id": "7965726b5e61981e",
+    "type": "speech.line",
+    "chapter_index": 0,
+    "paragraph_index": 3,
+    "sentence_index": 5,
+    "start_offset": 184,
+    "end_offset": 212,
+    "subject_names": [
+      "Quill"
+    ],
+    "qualifier": "continuation",
+    "confidence": 0.55,
+    "producer": "attribution:continuation"
+  },
+  {
+    "id": "8ce9a2e72f133c3c",
+    "type": "speech.unattributed",
+    "chapter_index": 0,
+    "paragraph_index": 5,
+    "sentence_index": 7,
+    "start_offset": 230,
+    "end_offset": 248,
+    "subject_names": [
+      "Quill"
+    ],
+    "qualifier": "alternation",
+    "confidence": 0.4,
+    "producer": "attribution:alternation"
+  },
+  {
+    "id": "50da1548d2c4cc56",
+    "type": "scene.break",
+    "chapter_index": 0,
+    "paragraph_index": 6,
+    "sentence_index": 8,
+    "start_offset": 250,
+    "end_offset": 255,
+    "confidence": 1,
+    "producer": "scene-marker"
+  },
+  {
+    "id": "3519c33ccbacad52",
+    "type": "time.relative",
+    "chapter_index": 0,
+    "paragraph_index": 7,
+    "sentence_index": 9,
+    "start_offset": 257,
+    "end_offset": 272,
+    "object": "two hours later",
+    "confidence": 0.85,
+    "producer": "lexicon:relative-time"
+  },
+  {
+    "id": "f60a387f7f828472",
+    "type": "presence.mention",
+    "chapter_index": 0,
+    "paragraph_index": 7,
+    "sentence_index": 9,
+    "start_offset": 273,
+    "end_offset": 277,
+    "subject_names": [
+      "Mara"
+    ],
+    "qualifier": "named",
+    "confidence": 0.9,
+    "producer": "roster"
+  },
+  {
+    "id": "202413bd0c7dd113",
+    "type": "time.daypart",
+    "chapter_index": 0,
+    "paragraph_index": 7,
+    "sentence_index": 10,
+    "start_offset": 307,
+    "end_offset": 312,
+    "object": "night",
+    "confidence": 0.8,
+    "producer": "lexicon:daypart"
+  },
+  {
+    "id": "2babb9e618c7ab26",
+    "type": "speech.line",
+    "chapter_index": 0,
+    "paragraph_index": 8,
+    "sentence_index": 11,
+    "start_offset": 331,
+    "end_offset": 366,
+    "subject_names": [
+      "Mara"
+    ],
+    "qualifier": "tag",
+    "confidence": 0.95,
+    "producer": "attribution:tag"
+  },
+  {
+    "id": "0cd08a7140670a01",
+    "type": "attr.claim",
+    "chapter_index": 0,
+    "paragraph_index": 8,
+    "sentence_index": 11,
+    "start_offset": 332,
+    "end_offset": 338,
+    "subject_names": [
+      "Mara"
+    ],
+    "object": "31 years old",
+    "qualifier": "age",
+    "confidence": 0.8,
+    "producer": "first-person:tag"
+  }
+]

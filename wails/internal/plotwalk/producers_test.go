@@ -1,0 +1,259 @@
+package plotwalk
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestSceneBreakFacts(t *testing.T) {
+	text := "Mara waited by the kiln.\n\n* * *\n\nQuill arrived with the cart."
+	breaks := factsOfType(extract(t, text), "scene.break")
+	if len(breaks) != 1 {
+		t.Fatalf("got %d scene breaks, want 1", len(breaks))
+	}
+}
+
+func TestSpeechLineAndUnattributed(t *testing.T) {
+	text := "Mara circled the kiln.\n\n" +
+		"“The clay is cracked,” Mara said.\n\n" +
+		"“All of it?”"
+	facts := extract(t, text)
+	lines := factsOfType(facts, "speech.line")
+	if len(lines) != 1 || firstSubject(lines[0]) != "Mara" || lines[0].Qualifier != "tag" {
+		t.Fatalf("speech.line wrong: %+v", lines)
+	}
+	open := factsOfType(facts, "speech.unattributed")
+	if len(open) != 1 {
+		t.Fatalf("got %d unattributed speech facts, want 1", len(open))
+	}
+	if open[0].Confidence >= .5 {
+		t.Fatalf("unattributed speech carries confidence %v", open[0].Confidence)
+	}
+}
+
+func TestPresenceEnterSubjectBeforeCueOnly(t *testing.T) {
+	text := "Mara stepped into Quill's workshop."
+	facts := extract(t, text)
+	enters := factsOfType(facts, "presence.enter")
+	if len(enters) != 1 || firstSubject(enters[0]) != "Mara" {
+		t.Fatalf("enter facts: %+v", enters)
+	}
+	mentions := factsOfType(facts, "presence.mention")
+	if len(mentions) != 1 || firstSubject(mentions[0]) != "Quill" || mentions[0].Qualifier != "possessive" {
+		t.Fatalf("mention facts: %+v", mentions)
+	}
+}
+
+func TestPresenceQuotedNameIsNotPresence(t *testing.T) {
+	text := "“Keller would hate this place,” Mara said."
+	facts := extract(t, text)
+	for _, fact := range factsOfType(facts, "presence.mention") {
+		if firstSubject(fact) == "Keller" {
+			t.Fatalf("a name inside quotation produced presence: %+v", fact)
+		}
+	}
+}
+
+func TestPresenceSpeakerIsPresent(t *testing.T) {
+	// Speaking places a character on the page, whether the tag named them
+	// (roster mention) or only attribution knows them (speaker fallback).
+	text := "“Hand me the ledger,” Quill said."
+	mentions := factsOfType(extract(t, text), "presence.mention")
+	found := false
+	for _, fact := range mentions {
+		if firstSubject(fact) == "Quill" {
+			found = true
+		}
+	}
+	if !found {
+		t.Fatalf("speaker never became present: %+v", mentions)
+	}
+}
+
+func TestPresenceExit(t *testing.T) {
+	text := "Mara stormed out of the workshop."
+	exits := factsOfType(extract(t, text), "presence.exit")
+	if len(exits) != 1 || firstSubject(exits[0]) != "Mara" {
+		t.Fatalf("exit facts: %+v", exits)
+	}
+}
+
+func TestPresenceResetsAtSceneBreak(t *testing.T) {
+	text := "Mara waited.\n\n* * *\n\nMara waited again."
+	mentions := factsOfType(extract(t, text), "presence.mention")
+	if len(mentions) != 2 {
+		t.Fatalf("got %d mentions across scenes, want one per scene: %+v", len(mentions), mentions)
+	}
+}
+
+func TestNameFormSurnameViaHonorific(t *testing.T) {
+	text := "Sgt Keller signed the manifest. Keller never explained why."
+	forms := factsOfType(extract(t, text), "name.form")
+	for _, fact := range forms {
+		if firstSubject(fact) == "Keller" {
+			if fact.Qualifier != "surname" {
+				t.Fatalf("Keller classified %q, want surname", fact.Qualifier)
+			}
+			return
+		}
+	}
+	t.Fatal("no name.form fact for Keller")
+}
+
+func TestNameFormGivenPresumed(t *testing.T) {
+	text := "Mara signed the manifest."
+	forms := factsOfType(extract(t, text), "name.form")
+	if len(forms) != 1 || forms[0].Qualifier != "given-presumed" {
+		t.Fatalf("name.form facts: %+v", forms)
+	}
+}
+
+func TestTimeFacts(t *testing.T) {
+	text := "The bell rang at 6:40 p.m. Two hours later the yard was dark, and by night the gate froze."
+	facts := extract(t, text)
+	clocks := factsOfType(facts, "time.clock")
+	if len(clocks) != 1 || clocks[0].Object != "18:40" {
+		t.Fatalf("clock facts: %+v", clocks)
+	}
+	if relative := factsOfType(facts, "time.relative"); len(relative) != 1 || relative[0].Object != "two hours later" {
+		t.Fatalf("relative facts: %+v", relative)
+	}
+	if dayparts := factsOfType(facts, "time.daypart"); len(dayparts) != 1 || dayparts[0].Object != "night" {
+		t.Fatalf("daypart facts: %+v", dayparts)
+	}
+}
+
+func TestAttributeClaims(t *testing.T) {
+	text := "Mara, a 31-year-old wheelwright, had green eyes and was left-handed."
+	facts := factsOfType(extract(t, text), "attr.claim")
+	byQualifier := map[string]string{}
+	for _, fact := range facts {
+		if firstSubject(fact) != "Mara" {
+			t.Fatalf("claim bound to %q: %+v", firstSubject(fact), fact)
+		}
+		byQualifier[fact.Qualifier] = fact.Object
+	}
+	if byQualifier["age"] != "31 years old" || byQualifier["eye-color"] != "green" || byQualifier["handedness"] != "left-handed" {
+		t.Fatalf("claims: %+v", byQualifier)
+	}
+}
+
+func TestAttributeNeedsSoleCharacter(t *testing.T) {
+	text := "Mara and Quill compared green eyes."
+	if facts := factsOfType(extract(t, text), "attr.claim"); len(facts) != 0 {
+		t.Fatalf("two-character sentence still claimed: %+v", facts)
+	}
+}
+
+func TestInjuryClaim(t *testing.T) {
+	text := "The bolt struck Mara in the right shoulder."
+	facts := factsOfType(extract(t, text), "attr.claim")
+	if len(facts) != 1 || facts[0].Qualifier != "injury" || facts[0].Object != "right shoulder" || firstSubject(facts[0]) != "Mara" {
+		t.Fatalf("injury facts: %+v", facts)
+	}
+}
+
+func TestFirstPersonClaimsBindToSpeaker(t *testing.T) {
+	text := "“I'm 33, and I was struck in the left knee once,” Quill said."
+	facts := factsOfType(extract(t, text), "attr.claim")
+	byQualifier := map[string]string{}
+	for _, fact := range facts {
+		if firstSubject(fact) != "Quill" {
+			t.Fatalf("first-person claim bound to %q", firstSubject(fact))
+		}
+		if !strings.HasPrefix(fact.Producer, "first-person:") {
+			t.Fatalf("producer %q lacks first-person provenance", fact.Producer)
+		}
+		byQualifier[fact.Qualifier] = fact.Object
+	}
+	if byQualifier["age"] != "33 years old" || byQualifier["injury"] != "left knee" {
+		t.Fatalf("claims: %+v", byQualifier)
+	}
+}
+
+func TestFirstPersonAgeSkipsUnits(t *testing.T) {
+	text := "“I'm 20 minutes out,” Quill said."
+	for _, fact := range factsOfType(extract(t, text), "attr.claim") {
+		if fact.Qualifier == "age" {
+			t.Fatalf("duration read as an age: %+v", fact)
+		}
+	}
+}
+
+func TestFirstPersonNeedsBindingTier(t *testing.T) {
+	// The second line resolves by continuation, below the binding bar.
+	text := "“I'm 33,” Quill said.\n\n“And I was shot in the left knee.”"
+	for _, fact := range factsOfType(extract(t, text), "attr.claim") {
+		if fact.Qualifier == "injury" {
+			t.Fatalf("weak-tier line still produced a bound claim: %+v", fact)
+		}
+	}
+}
+
+func TestDialectMarkerSubjectIsSpeaker(t *testing.T) {
+	text := "“Grab a drink at the bubbler,” Mara said. The bubbler hissed all night."
+	facts := factsOfType(extract(t, text), "dialect.marker")
+	if len(facts) != 2 {
+		t.Fatalf("got %d dialect facts, want 2: %+v", len(facts), facts)
+	}
+	if firstSubject(facts[0]) != "Mara" {
+		t.Fatalf("spoken marker bound to %q", firstSubject(facts[0]))
+	}
+	if len(facts[1].SubjectNames) != 0 {
+		t.Fatalf("narration marker gained a subject: %+v", facts[1])
+	}
+}
+
+func TestKnowledgeFacts(t *testing.T) {
+	text := "Mara learned the ledger was forged. Quill did not know the ledger was forged."
+	facts := extract(t, text)
+	learned := factsOfType(facts, "knowledge.learned")
+	if len(learned) != 1 || firstSubject(learned[0]) != "Mara" || !strings.Contains(learned[0].Object, "ledger") {
+		t.Fatalf("learned facts: %+v", learned)
+	}
+	negative := factsOfType(facts, "knowledge.does_not_know")
+	if len(negative) != 1 || firstSubject(negative[0]) != "Quill" {
+		t.Fatalf("negated facts: %+v", negative)
+	}
+}
+
+func TestKnowledgeSharedWithoutActorStaysSilent(t *testing.T) {
+	text := "Someone told the whole camp by morning."
+	if facts := factsOfType(extract(t, text), "knowledge.shared"); len(facts) != 0 {
+		t.Fatalf("actorless share cue produced facts: %+v", facts)
+	}
+}
+
+func TestKnowledgeFirstPerson(t *testing.T) {
+	text := "“I know the ledger was forged,” Mara said."
+	facts := factsOfType(extract(t, text), "knowledge.knows")
+	if len(facts) != 1 || firstSubject(facts[0]) != "Mara" || facts[0].Qualifier != "first-person" {
+		t.Fatalf("first-person knowledge: %+v", facts)
+	}
+}
+
+func TestGuessRoster(t *testing.T) {
+	text := "Mara circled the kiln while Quill watched. The rain soaked Mara anyway.\n\n" +
+		"Quill lit the lamp. Sgt Keller knocked twice, and Keller never knocked."
+	roster := GuessRoster(text)
+	names := map[string]bool{}
+	for _, entry := range roster {
+		names[entry.Name] = true
+	}
+	for _, want := range []string{"Mara", "Quill", "Keller"} {
+		if !names[want] {
+			t.Fatalf("auto-roster missed %s: %+v", want, roster)
+		}
+	}
+	if names["The"] || names["Sgt"] {
+		t.Fatalf("auto-roster kept a non-name: %+v", roster)
+	}
+}
+
+func TestGuessRosterJoinsFullNames(t *testing.T) {
+	text := "Tobias Fen counted the crates. Nobody argued with Tobias Fen, and Fen knew it."
+	roster := GuessRoster(text)
+	if len(roster) != 1 || roster[0].Name != "Tobias Fen" {
+		t.Fatalf("auto-roster: %+v", roster)
+	}
+}

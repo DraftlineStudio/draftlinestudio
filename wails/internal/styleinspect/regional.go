@@ -70,6 +70,39 @@ func buildRegionalIndex() *regionalIndex {
 
 var regionalWords = buildRegionalIndex()
 
+// RegionalEntry is one bundled regional-vocabulary entry, exported for the
+// plotwalk dialect producer so the dictionary is embedded exactly once.
+type RegionalEntry struct {
+	ID           string
+	Forms        []string
+	Regions      []string
+	Meaning      string
+	Alternatives []string
+	Ambiguity    string
+}
+
+// RegionalEntries returns a copy of every bundled entry, including the
+// high-ambiguity ones this package's own rule stays quiet about; callers
+// apply their own ambiguity gate.
+func RegionalEntries() []RegionalEntry {
+	var dictionary regionalDictionary
+	if err := json.Unmarshal(regionalData, &dictionary); err != nil {
+		return nil
+	}
+	entries := make([]RegionalEntry, len(dictionary.Entries))
+	for i, entry := range dictionary.Entries {
+		entries[i] = RegionalEntry{
+			ID:           entry.ID,
+			Forms:        append([]string(nil), entry.Forms...),
+			Regions:      append([]string(nil), entry.Regions...),
+			Meaning:      entry.Meaning,
+			Alternatives: append([]string(nil), entry.Alternatives...),
+			Ambiguity:    entry.Ambiguity,
+		}
+	}
+	return entries
+}
+
 func regionalFindings(input chapterInput, chapterHash string, ignoredWords map[string]bool) []types.StyleFinding {
 	if len(regionalWords.byFirstToken) == 0 {
 		return nil
