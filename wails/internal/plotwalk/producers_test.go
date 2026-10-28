@@ -147,6 +147,29 @@ func TestLocationRosterPossessiveIsAPlace(t *testing.T) {
 	}
 }
 
+func TestLocationRosterPossessiveProperPlace(t *testing.T) {
+	text := "They met at Mara's Coat Store on the corner."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Mara's Coat Store" {
+		t.Fatalf("capitalized possessive place facts: %+v", facts)
+	}
+}
+
+func TestLocationPossessiveObjectIsNotAPlace(t *testing.T) {
+	text := "He found the note in Mara's coat. She left the ticket at O'Callaghan's coat check window."
+	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
+		t.Fatalf("a possessed object became a place: %+v", facts)
+	}
+}
+
+func TestLocationPossessiveTailExtends(t *testing.T) {
+	text := "She waited at Halloran's back room until close."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Halloran's back room" {
+		t.Fatalf("governed place phrase not extended: %+v", facts)
+	}
+}
+
 func TestLocationPredication(t *testing.T) {
 	text := "Marlowe's sat just off the square in an old timber building."
 	facts := factsOfType(extract(t, text), "setting.location")
@@ -360,6 +383,9 @@ func TestPlaceContext(t *testing.T) {
 		{"Kira glared at Wade.", "Wade", false},
 		{"Wade pointed at Kira.", "Kira", false},
 		{"The name Rossiter's sat heavily in his memory.", "Rossiter's", false},
+		{"He found the note in Wendell's coat.", "Wendell's", false},
+		{"They ate at Wendell's back room near the kitchen.", "Wendell's", true},
+		{"Dinner at Wendell's was always loud.", "Wendell's", true},
 	}
 	for _, c := range cases {
 		start := strings.Index(c.text, c.name)

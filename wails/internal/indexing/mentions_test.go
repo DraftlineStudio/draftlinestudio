@@ -463,6 +463,17 @@ func TestIndexBook_CrossChapterAttestation(t *testing.T) {
 	t.Errorf("expected Vasquez with 2 mentions (ch2 attests ch1), got %+v", book.Analysis.EntityResolution.Entities)
 }
 
+// A possessive governing an object keeps its person reading: the note is in
+// a coat, not at Wendell's place.
+func TestExtractMentions_PossessiveObjectIsNotPlaceUsage(t *testing.T) {
+	text := `He found the note in Wendell's coat. Wendell frowned at the lining.`
+	for _, m := range ExtractMentions(text, 0) {
+		if m.Text == "Wendell" && m.PlaceEvidence {
+			t.Errorf("a possessed object counted as place usage: %+v", m)
+		}
+	}
+}
+
 // A business named with a possessive used as a place must carry place
 // evidence instead of possessive-derived strong-person evidence.
 func TestExtractMentions_PlaceUsage(t *testing.T) {

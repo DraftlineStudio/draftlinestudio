@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02775] - 2026-10-28
+
+### Fixed
+- A possessive naming a belonging such as a coat no longer counts as evidence that the owner is a place.
+
 ## [1.0.02774] - 2026-10-28
 
 ### Fixed

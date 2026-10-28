@@ -62,7 +62,18 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 				continue
 			}
 			if place, confidence, producer, ok := properLocation(ctx, i, sent.Text, match); ok {
-				emitProper(ctx, &facts, seen, scene, i, match[2], match[3], place, confidence, producer)
+				end := match[3]
+				if possessiveSpan(sent.Text[match[2]:match[3]]) {
+					rest := sent.Text[match[3]:]
+					if tail := possessiveTailPlaceRe.FindStringIndex(rest); tail != nil {
+						// "O'Callaghan's back room": the governed place phrase joins the fact.
+						end = match[3] + tail[1]
+						place = strings.Join(strings.Fields(sent.Text[match[2]:end]), " ")
+					} else if possessiveGovernsObject(rest) {
+						continue // "Mara's coat": the possessive governs an object, not an elided place
+					}
+				}
+				emitProper(ctx, &facts, seen, scene, i, match[2], end, place, confidence, producer)
 			}
 		}
 		// Predication: a sentence opening with a proper noun that sits,
@@ -73,7 +84,7 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 			sent.Kind == "narration" && placeClauseRe.MatchString(sentenceClause(sent.Text[match[1]:])) &&
 			!overlapsAny(claimed, match[2], match[3]) {
 			if place, confidence, producer, ok := properLocation(ctx, i, sent.Text, match); ok {
-				possessive := strings.HasSuffix(sent.Text[match[2]:match[3]], "'s") || strings.HasSuffix(sent.Text[match[2]:match[3]], "’s")
+				possessive := possessiveSpan(sent.Text[match[2]:match[3]])
 				if possessive || producer == "ner:place" {
 					emitProper(ctx, &facts, seen, scene, i, match[2], match[3], place, confidence, producer)
 				}
@@ -97,8 +108,8 @@ func properLocation(ctx *chapterContext, sentIdx int, text string, match []int) 
 	if properPlaceStop[first] || properPlaceStop[strings.ToLower(phrase)] || isHonorificWord(first) {
 		return "", 0, "", false
 	}
-	possessive := strings.HasSuffix(text[match[2]:match[3]], "'s") || strings.HasSuffix(text[match[2]:match[3]], "’s")
-	if rosterPhrase(ctx, sentIdx, match[2], match[3]) && !possessive {
+	possessive := possessiveSpan(text[match[2]:match[3]])
+	if rosterPhrase(ctx, sentIdx, text, match[2], match[3]) && !possessive {
 		return "", 0, "", false // a bare character name after "at" is a person, not a place
 	}
 	person, nonPerson := ctx.nerClassification(ctx.sents[sentIdx].Start+match[2], ctx.sents[sentIdx].Start+match[3])
@@ -148,10 +159,16 @@ func overlapsAny(spans [][2]int, start, end int) bool {
 	return false
 }
 
-// rosterPhrase reports whether the span is exactly a roster mention.
-func rosterPhrase(ctx *chapterContext, sentIdx, start, end int) bool {
+// rosterPhrase reports whether the span is exactly a roster mention, with at
+// most a trailing possessive: "Mara's" is, "Mara's Emporium" is a place
+// named after her.
+func rosterPhrase(ctx *chapterContext, sentIdx int, text string, start, end int) bool {
 	for _, mention := range ctx.mentions[sentIdx] {
-		if mention.Start >= start && mention.End <= end {
+		if mention.Start != start || mention.End > end {
+			continue
+		}
+		tail := text[mention.End:end]
+		if tail == "" || tail == "'s" || tail == "’s" {
 			return true
 		}
 	}

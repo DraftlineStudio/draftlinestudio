@@ -63,8 +63,13 @@ var (
 	locationRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beneath|beyond|under|across|through|toward|towards)\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
 
 	// possessivePlaceRe matches the place phrase after a roster possessive:
-	// the "'s workshop" in "Quill's workshop".
-	possessivePlaceRe = regexp.MustCompile(`^['’]s\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+	// the "'s workshop" in "Quill's workshop" or "'s Coat Store".
+	possessivePlaceRe = regexp.MustCompile(`(?i)^['’]s\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+
+	// possessiveTailPlaceRe matches a place phrase governed by a possessive
+	// that already carries its apostrophe: the " back room" after
+	// "O'Callaghan's".
+	possessiveTailPlaceRe = regexp.MustCompile(`(?i)^\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
 
 	// properPlaceRe: a preposition followed by a run of capitalized tokens —
 	// a named place the place-noun lexicon cannot know ("at Vinnie's",

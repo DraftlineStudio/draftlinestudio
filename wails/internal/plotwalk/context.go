@@ -3,6 +3,8 @@ package plotwalk
 import (
 	"regexp"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Usage-context checks exported to the entity detector: how prose treats a
@@ -21,7 +23,66 @@ var (
 
 	// Place predication directly after the name: what buildings do.
 	predicationAfterRe = regexp.MustCompile(`(?i)^\s*(?:had\s+)?(sat|stood|loomed|sprawled|nestled|squatted|occupied|hunched)\b`)
+
+	// tailWordRe: the first word after a possessive name span.
+	tailWordRe = regexp.MustCompile(`^\s*([\pL'’-]+)`)
 )
+
+// phraseFinalWords can follow a phrase-final possessive ("dinner at Mara's
+// after dark"): prepositions, subordinators, auxiliaries, and time adverbs.
+// A lowercase word outside this set is a noun phrase the possessive governs
+// ("Mara's coat"), which defeats the elided-place reading.
+var phraseFinalWords = map[string]bool{
+	"about": true, "above": true, "across": true, "after": true, "against": true,
+	"along": true, "amid": true, "among": true, "and": true, "around": true,
+	"as": true, "at": true, "because": true, "before": true, "behind": true,
+	"below": true, "beneath": true, "beside": true, "between": true, "beyond": true,
+	"but": true, "by": true, "down": true, "during": true, "except": true,
+	"for": true, "from": true, "if": true, "in": true, "inside": true,
+	"into": true, "like": true, "near": true, "nor": true, "of": true,
+	"off": true, "on": true, "onto": true, "or": true, "out": true,
+	"outside": true, "over": true, "past": true, "since": true, "so": true,
+	"than": true, "that": true, "though": true, "through": true, "throughout": true,
+	"till": true, "to": true, "toward": true, "towards": true, "under": true,
+	"unless": true, "until": true, "up": true, "upon": true, "when": true,
+	"whenever": true, "where": true, "while": true, "with": true, "within": true,
+	"without": true, "yet": true,
+	"am": true, "are": true, "be": true, "been": true, "being": true,
+	"can": true, "could": true, "did": true, "do": true, "does": true,
+	"had": true, "has": true, "have": true, "is": true, "may": true,
+	"might": true, "must": true, "seemed": true, "seems": true, "should": true,
+	"was": true, "were": true, "will": true, "would": true,
+	"again": true, "ago": true, "already": true, "always": true, "anyway": true,
+	"earlier": true, "instead": true, "just": true, "later": true, "never": true,
+	"now": true, "often": true, "once": true, "sometimes": true, "soon": true,
+	"still": true, "then": true, "today": true, "tomorrow": true, "tonight": true,
+	"too": true, "twice": true, "usually": true, "yesterday": true,
+	"he": true, "she": true, "they": true, "we": true, "it": true,
+}
+
+// possessiveSpan reports whether a name span carries its own possessive.
+func possessiveSpan(span string) bool {
+	return strings.HasSuffix(span, "'s") || strings.HasSuffix(span, "’s")
+}
+
+// possessiveGovernsObject reports whether the text after a possessive name
+// span starts a noun phrase the possessive governs that is not itself a
+// place: "Mara's coat" defeats the elided-place reading, while "Mara's coat
+// store" and "at Mara's after dark" do not.
+func possessiveGovernsObject(after string) bool {
+	if possessiveTailPlaceRe.MatchString(after) {
+		return false
+	}
+	match := tailWordRe.FindStringSubmatch(after)
+	if match == nil {
+		return false
+	}
+	first, _ := utf8.DecodeRuneInString(match[1])
+	if !unicode.IsLower(first) {
+		return false
+	}
+	return !phraseFinalWords[strings.ToLower(match[1])]
+}
 
 // PlaceContext reports whether the text around a name span (byte offsets,
 // end past any possessive suffix) uses the name as a place.
@@ -30,7 +91,8 @@ func PlaceContext(text string, start, end int) bool {
 		return false
 	}
 	if match := locativeBeforeRe.FindStringIndex(text[:start]); match != nil {
-		if !aimedVerbRe.MatchString(text[:start][:match[0]]) {
+		if !aimedVerbRe.MatchString(text[:start][:match[0]]) &&
+			(!possessiveSpan(text[start:end]) || !possessiveGovernsObject(text[end:])) {
 			return true
 		}
 	}
