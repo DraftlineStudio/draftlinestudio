@@ -86,6 +86,37 @@ func TestPresenceResetsAtSceneBreak(t *testing.T) {
 	}
 }
 
+func TestLocationFacts(t *testing.T) {
+	text := "Mara sat alone in the interrogation room. The room smelled of bleach, and in the interrogation room nothing moved."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "interrogation room" {
+		t.Fatalf("location facts: %+v", facts)
+	}
+}
+
+func TestLocationPossessive(t *testing.T) {
+	text := "Mara stepped into Quill's workshop."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Quill's workshop" {
+		t.Fatalf("location facts: %+v", facts)
+	}
+}
+
+func TestLocationSpokenBindsToSpeaker(t *testing.T) {
+	text := "“Meet me at the old mill,” Mara said."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || firstSubject(facts[0]) != "Mara" || facts[0].Object != "old mill" {
+		t.Fatalf("location facts: %+v", facts)
+	}
+}
+
+func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
+	text := "Mara sat in the dark, at a loss, in the morning light."
+	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
+		t.Fatalf("abstract phrases produced locations: %+v", facts)
+	}
+}
+
 func TestNameFormSurnameViaHonorific(t *testing.T) {
 	text := "Sgt Keller signed the manifest. Keller never explained why."
 	forms := factsOfType(extract(t, text), "name.form")

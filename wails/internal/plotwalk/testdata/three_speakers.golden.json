@@ -91,6 +91,18 @@
     "producer": "roster"
   },
   {
+    "id": "0fd1c6e1a6178853",
+    "type": "setting.location",
+    "chapter_index": 0,
+    "paragraph_index": 0,
+    "sentence_index": 0,
+    "start_offset": 28,
+    "end_offset": 44,
+    "object": "Quill's workshop",
+    "confidence": 0.8,
+    "producer": "lexicon:place"
+  },
+  {
     "id": "d8268086d8a214b7",
     "type": "time.clock",
     "chapter_index": 0,
@@ -215,6 +227,18 @@
     "qualifier": "named",
     "confidence": 0.9,
     "producer": "roster"
+  },
+  {
+    "id": "a09917f4dc048dce",
+    "type": "setting.location",
+    "chapter_index": 0,
+    "paragraph_index": 7,
+    "sentence_index": 9,
+    "start_offset": 290,
+    "end_offset": 301,
+    "object": "yard",
+    "confidence": 0.75,
+    "producer": "lexicon:place"
   },
   {
     "id": "202413bd0c7dd113",

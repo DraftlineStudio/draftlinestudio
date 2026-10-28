@@ -203,5 +203,17 @@
     "qualifier": "older Northern US usage",
     "confidence": 0.9,
     "producer": "lexicon:regional"
+  },
+  {
+    "id": "a84e853923bf96e5",
+    "type": "setting.location",
+    "chapter_index": 0,
+    "paragraph_index": 5,
+    "sentence_index": 10,
+    "start_offset": 484,
+    "end_offset": 500,
+    "object": "back room",
+    "confidence": 0.75,
+    "producer": "lexicon:place"
   }
 ]

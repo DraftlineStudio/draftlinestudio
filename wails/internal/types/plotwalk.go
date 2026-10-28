@@ -14,7 +14,7 @@ type Fact struct {
 	ID string `json:"id"`
 
 	// Type names the fact family: "scene.break", "presence.enter",
-	// "presence.mention", "presence.exit", "speech.line",
+	// "presence.mention", "presence.exit", "setting.location", "speech.line",
 	// "speech.unattributed", "name.form", "time.clock", "time.relative",
 	// "time.daypart", "attr.claim", "dialect.marker", or "knowledge.<state>".
 	Type string `json:"type"`

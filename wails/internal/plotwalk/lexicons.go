@@ -32,6 +32,18 @@ var (
 	injuryCueRe = regexp.MustCompile(`(?i)\b(shot|stabbed|struck|wounded|grazed|slashed|pierced|gashed|bruised|broken?|fractured|sprained|burned|burnt|bitten|torn|dislocated|shattered)\b`)
 	bodyPartRe  = regexp.MustCompile(`(?i)\b((?:left|right)\s+)?(shoulder|arm|leg|hand|knee|chest|head|face|rib|ribs|thigh|ankle|wrist|back|hip|foot|eye|neck|stomach|gut|jaw|temple|cheek|elbow|forearm|calf|shin|side)\b`)
 
+	// placeNouns is the curated head-noun list a location phrase must end in;
+	// prepositions alone would flag "in the dark" and "at a loss".
+	placeNouns = `(?:room|house|home|kitchen|office|hall|hallway|cell|station|yard|garden|barn|workshop|shop|store|church|chapel|school|hospital|bar|tavern|inn|motel|hotel|apartment|flat|cabin|cottage|shack|warehouse|basement|attic|garage|porch|deck|alley|street|road|bridge|dock|pier|harbor|beach|shore|forest|woods|field|meadow|clearing|cave|camp|tent|car|truck|van|train|bus|plane|boat|ship|library|courtroom|precinct|morgue|lab|laboratory|diner|cafe|restaurant|market|plaza|square|park|cemetery|graveyard|mill|mine|tower|castle|palace|courtyard|stairwell|elevator|lobby|corridor|bedroom|bathroom|parlor|study|cellar|kiln|foundry|stable|orchard|vineyard|farmhouse|lighthouse|bunker|hangar|depot|wharf|quay|rooftop|roof|balcony|terrace|den|pantry|foyer|vestibule|crypt|vault|tunnel|sewer|quarry|ridge|valley|canyon|gorge|riverbank|creek|pond|lake|marsh|swamp|moor|heath|plain|desert|dune|glacier|summit|peak|trailhead|crossroads|intersection|driveway|sidewalk|platform|concourse|terminal|gate|checkpoint|outpost|garrison|fort|fortress|keep|dungeon|throne\s+room|interrogation\s+room|waiting\s+room|engine\s+room|boiler\s+room)`
+
+	// locationRe: a preposition, an article or possessive pronoun, up to two
+	// modifiers, ending in a place noun.
+	locationRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beneath|beyond|under|across|through|toward|towards)\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+
+	// possessivePlaceRe matches the place phrase after a roster possessive:
+	// the "'s workshop" in "Quill's workshop".
+	possessivePlaceRe = regexp.MustCompile(`^['’]s\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+
 	knowledgeLearnRe = regexp.MustCompile(`(?i)\b(?:learn(?:ed|t|s|ing)?|discover(?:ed|s|ing)?|found\s+out|realiz(?:ed|es|ing)|notic(?:ed|es|ing)|recogniz(?:ed|es|ing)|became\s+aware)\b`)
 	knowledgeKnowRe  = regexp.MustCompile(`(?i)\b(?:knows?|knew|underst(?:ood|ands?)|remembers?|remembered|believes?|believed|suspects?|suspected|is\s+aware|was\s+aware|were\s+aware)\b`)
 	knowledgeShareRe = regexp.MustCompile(`(?i)\b(?:tells?|told|informs?|informed|warns?|warned|explains?|explained|reveals?|revealed|shares?|shared|admits?|admitted|confess(?:es|ed)?|withholds?|withheld)\b`)

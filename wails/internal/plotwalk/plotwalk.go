@@ -51,6 +51,7 @@ func ExtractChapter(input ChapterInput, roster []dialogue.RosterEntry) []types.F
 	facts = append(facts, sceneFacts(ctx)...)
 	facts = append(facts, speechFacts(ctx)...)
 	facts = append(facts, presenceFacts(ctx)...)
+	facts = append(facts, locationFacts(ctx)...)
 	facts = append(facts, nameFacts(ctx)...)
 	facts = append(facts, timeFacts(ctx)...)
 	facts = append(facts, attributeFacts(ctx)...)
