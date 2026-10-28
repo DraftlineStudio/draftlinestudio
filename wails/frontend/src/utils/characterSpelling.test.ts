@@ -14,11 +14,11 @@ describe('character spelling exceptions', () => {
     expect(characterSpellingNames([person()])).toEqual(['Nelwin Brindle', 'Nell Brindle'])
   })
 
-  it('excludes review and rejected characters regardless of score', () => {
+  it('keeps a pending candidate name but not its aliases, and drops rejected ones entirely', () => {
     expect(characterSpellingNames([
       person({ detection_status: 'review', detection_score: 1 }),
       person({ detection_status: 'rejected' }),
-    ])).toEqual([])
+    ])).toEqual(['Nelwin Brindle'])
   })
 
   it('trusts writer-created aliases and keeps legacy automatic aliases out until re-indexing', () => {

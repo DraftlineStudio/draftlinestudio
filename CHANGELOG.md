@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02773] - 2026-10-28
+
+### Fixed
+- Spell check no longer underlines names the story analysis has detected, like pubs, clubs, and streets, unless you reject the detection.
+
 ## [1.0.02772] - 2026-10-28
 
 ### Added
