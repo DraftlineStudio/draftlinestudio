@@ -193,6 +193,61 @@ func TestLocationPredicationNeedsPossessiveOrNER(t *testing.T) {
 	}
 }
 
+func TestLocationMotionTo(t *testing.T) {
+	text := "They went to the station, then walked to Halvorsen's."
+	facts := factsOfType(extract(t, text), "setting.location")
+	objects := map[string]bool{}
+	for _, fact := range facts {
+		objects[fact.Object] = true
+	}
+	if len(facts) != 2 || !objects["station"] || !objects["Halvorsen's"] {
+		t.Fatalf("motion-verb to places: %+v", facts)
+	}
+}
+
+func TestLocationBareToIsNotLocative(t *testing.T) {
+	text := "Mara talked to Tobin, then gave the key to Halvorsen before dark."
+	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
+		t.Fatalf("speech or transfer 'to' became a place: %+v", facts)
+	}
+}
+
+func TestLocationCanonResolvesLaterScene(t *testing.T) {
+	text := "They slipped into Halvorsen's before midnight.\n\n* * *\n\nHalvorsen's came next on the list."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 2 {
+		t.Fatalf("want the proven place plus its later reference: %+v", facts)
+	}
+	if facts[1].Qualifier != "reference" || facts[1].Producer != "canon:place" || facts[1].Object != "Halvorsen's" {
+		t.Fatalf("canon reference: %+v", facts[1])
+	}
+}
+
+func TestLocationCanonLicensesGovernedPossessive(t *testing.T) {
+	text := "They met at Halvorsen's after dark.\n\n* * *\n\nShe left the ticket at Halvorsen's coat check window."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 2 || facts[1].Qualifier != "reference" || facts[1].Object != "Halvorsen's" {
+		t.Fatalf("canon did not license the governed possessive: %+v", facts)
+	}
+}
+
+func TestLocationCanonSkipsRosterPossessive(t *testing.T) {
+	text := "They met at Mara's after dark.\n\n* * *\n\nHe found the note in Mara's coat."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Mara's" {
+		t.Fatalf("a character's belongings became a canon place: %+v", facts)
+	}
+}
+
+func TestLocationKnownPlacesResolveReferences(t *testing.T) {
+	text := "RocBar came next on the list."
+	input := ChapterInput{Text: text, KnownPlaces: []string{"RocBar"}}
+	facts := factsOfType(ExtractChapter(input, testRoster()), "setting.location")
+	if len(facts) != 1 || facts[0].Qualifier != "reference" || facts[0].Producer != "canon:place" {
+		t.Fatalf("book-level canon reference: %+v", facts)
+	}
+}
+
 func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
 	text := "Mara sat in the dark, at a loss, in the morning light."
 	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
@@ -384,6 +439,8 @@ func TestPlaceContext(t *testing.T) {
 		{"Wade pointed at Kira.", "Kira", false},
 		{"The name Rossiter's sat heavily in his memory.", "Rossiter's", false},
 		{"He found the note in Wendell's coat.", "Wendell's", false},
+		{"They walked back to Rossiter's after the show.", "Rossiter's", true},
+		{"Kira talked to Wade.", "Wade", false},
 		{"They ate at Wendell's back room near the kitchen.", "Wendell's", true},
 		{"Dinner at Wendell's was always loud.", "Wendell's", true},
 	}

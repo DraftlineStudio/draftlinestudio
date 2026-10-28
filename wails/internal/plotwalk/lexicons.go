@@ -62,6 +62,10 @@ var (
 	// modifiers, ending in a place noun.
 	locationRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beneath|beyond|under|across|through|toward|towards)\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
 
+	// motionToPlaceRe: the lexicon rule's shape behind a motion verb's "to"
+	// ("went to the station").
+	motionToPlaceRe = regexp.MustCompile(`(?i)\b(?:` + motionVerbs + `)(?:\s+(?:back|over|down|up|straight|out))?\s+to\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+
 	// possessivePlaceRe matches the place phrase after a roster possessive:
 	// the "'s workshop" in "Quill's workshop" or "'s Coat Store".
 	possessivePlaceRe = regexp.MustCompile(`(?i)^['’]s\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
@@ -76,7 +80,15 @@ var (
 	// "into The Rusty Anchor"). Precision comes from the filters in
 	// properLocation, not the pattern.
 	properPlaceRe = regexp.MustCompile(`\b(?:in|into|inside|at|near|outside|behind|beyond|toward|towards)\s+(?:the\s+)?(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})`)
+
+	// motionToRe: bare "to" names a place only after a motion verb ("walked
+	// to RocBar"); speech and transfer take people ("talked to Mara").
+	motionToRe = regexp.MustCompile(`\b(?i:` + motionVerbs + `)(?:\s+(?i:back|over|down|up|straight|out))?\s+(?i:to)\s+(?:(?i:the)\s+)?(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})`)
 )
+
+// motionVerbs move a body somewhere; transfer verbs like sent or brought are
+// excluded because their "to" takes a recipient as often as a place.
+const motionVerbs = `walk(?:ed|s|ing)?|went|go(?:es|ing|ne)?|ran|run(?:s|ning)?|drove|driv(?:es|ing|en)|rode|rid(?:es|ing)|head(?:ed|s|ing)?|cross(?:ed|es|ing)?|hurried|hurr(?:ies|ying)|stroll(?:ed|s|ing)?|wander(?:ed|s|ing)?|march(?:ed|es|ing)?|return(?:ed|s|ing)?|mov(?:ed|es|ing)|came|com(?:es|ing)|climb(?:ed|s|ing)?|rac(?:ed|es|ing)|rush(?:ed|es|ing)?|follow(?:ed|s|ing)?|led|lead(?:s|ing)?|fled|flee(?:s|ing)?|slipp(?:ed|ing)|slips?|sprint(?:ed|s|ing)?|jogg(?:ed|ing)|jogs?`
 
 // properPlaceStop are capitalized words that follow a preposition without
 // being places: calendar terms, deities, languages.

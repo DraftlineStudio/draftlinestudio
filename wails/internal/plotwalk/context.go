@@ -14,8 +14,9 @@ import (
 // off the corner" — proves it is a place.
 
 var (
-	// A locative preposition (plus optional article) directly before the name.
-	locativeBeforeRe = regexp.MustCompile(`(?i)\b(in|into|inside|at|near|outside|behind|beyond|toward|towards|within|off|across\s+from)\s+(?:the\s+|a\s+|an\s+)?$`)
+	// A locative preposition (plus optional article) directly before the
+	// name, or a motion verb with bare "to" ("walked to RocBar").
+	locativeBeforeRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beyond|toward|towards|within|off|across\s+from|(?:` + motionVerbs + `)(?:\s+(?:back|over|down|up|straight|out))?\s+to)\s+(?:the\s+|a\s+|an\s+)?$`)
 
 	// Perception and gesture verbs make "at" aim at a person, not a place
 	// ("glared at Mara"). Checked against the word before the preposition.
@@ -84,14 +85,30 @@ func possessiveGovernsObject(after string) bool {
 	return !phraseFinalWords[strings.ToLower(match[1])]
 }
 
+// prefixWindow returns the tail of text[:start] holding the last few words,
+// cut on a word boundary, so the end-anchored context regexes stay O(1) per
+// mention instead of rescanning the whole chapter prefix.
+func prefixWindow(text string, start int) string {
+	from := start - 80
+	if from <= 0 {
+		return text[:start]
+	}
+	window := text[from:start]
+	if cut := strings.IndexAny(window, " \t\n"); cut >= 0 {
+		return window[cut:]
+	}
+	return window
+}
+
 // PlaceContext reports whether the text around a name span (byte offsets,
 // end past any possessive suffix) uses the name as a place.
 func PlaceContext(text string, start, end int) bool {
 	if start < 0 || end > len(text) || start >= end {
 		return false
 	}
-	if match := locativeBeforeRe.FindStringIndex(text[:start]); match != nil {
-		if !aimedVerbRe.MatchString(text[:start][:match[0]]) &&
+	window := prefixWindow(text, start)
+	if match := locativeBeforeRe.FindStringIndex(window); match != nil {
+		if !aimedVerbRe.MatchString(window[:match[0]]) &&
 			(!possessiveSpan(text[start:end]) || !possessiveGovernsObject(text[end:])) {
 			return true
 		}

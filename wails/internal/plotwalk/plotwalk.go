@@ -16,12 +16,15 @@ import (
 const Engine = "plotwalk-v1"
 
 // ChapterInput locates a chapter in the book. The diagnostic CLI leaves
-// everything but Text zero.
+// everything but Text zero. KnownPlaces are proper place names proven
+// outside this chapter (the book-level canon) that the location pass may
+// resolve references against.
 type ChapterInput struct {
 	Text         string
 	ChapterIndex int
 	Section      string
 	SectionIndex int
+	KnownPlaces  []string
 }
 
 // chapterContext is everything the producers share for one chapter.
@@ -152,13 +155,13 @@ func (c *chapterContext) quoted(sentIdx, start, end int) bool {
 
 // CacheKey is the per-chapter cache key: text plus everything extraction
 // depends on, the same pattern as the dialogue and style layers.
-func CacheKey(text string, roster []dialogue.RosterEntry) string {
+func CacheKey(text string, roster []dialogue.RosterEntry, knownPlaces []string) string {
 	hasher := sha256.New()
 	fmt.Fprintf(hasher, "%s\x00", Engine)
 	for _, entry := range roster {
 		fmt.Fprintf(hasher, "%s\x00%s\x00%s\x1f", entry.Key, entry.Name, strings.Join(entry.Aliases, "\x01"))
 	}
-	fmt.Fprintf(hasher, "\x00%s", text)
+	fmt.Fprintf(hasher, "\x00%s\x00%s", strings.Join(knownPlaces, "\x01"), text)
 	return hex.EncodeToString(hasher.Sum(nil))
 }
 

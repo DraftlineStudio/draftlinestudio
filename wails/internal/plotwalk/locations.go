@@ -3,6 +3,8 @@ package plotwalk
 import (
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"draftline/internal/types"
 )
@@ -42,7 +44,9 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 		}
 
 		var claimed [][2]int
-		for _, match := range locationRe.FindAllStringSubmatchIndex(sent.Text, -1) {
+		lexiconMatches := locationRe.FindAllStringSubmatchIndex(sent.Text, -1)
+		lexiconMatches = append(lexiconMatches, motionToPlaceRe.FindAllStringSubmatchIndex(sent.Text, -1)...)
+		for _, match := range lexiconMatches {
 			emit(match[0], match[1], sent.Text[match[2]:match[3]], .75)
 			claimed = append(claimed, [2]int{match[0], match[1]})
 		}
@@ -55,9 +59,11 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 				claimed = append(claimed, [2]int{mention.Start, mention.End + match[1]})
 			}
 		}
-		// The proper-noun pattern defers to the fuller lexicon matches above
+		// The proper-noun patterns defer to the fuller lexicon matches above
 		// ("Quill's workshop" beats "Quill's").
-		for _, match := range properPlaceRe.FindAllStringSubmatchIndex(sent.Text, -1) {
+		properMatches := properPlaceRe.FindAllStringSubmatchIndex(sent.Text, -1)
+		properMatches = append(properMatches, motionToRe.FindAllStringSubmatchIndex(sent.Text, -1)...)
+		for _, match := range properMatches {
 			if overlapsAny(claimed, match[2], match[3]) {
 				continue
 			}
@@ -66,9 +72,11 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 				if possessiveSpan(sent.Text[match[2]:match[3]]) {
 					rest := sent.Text[match[3]:]
 					if tail := possessiveTailPlaceRe.FindStringIndex(rest); tail != nil {
-						// "O'Callaghan's back room": the governed place phrase joins the fact.
+						// "O'Callaghan's back room": the governed place phrase joins
+						// the fact, and the bare name is claimed for this scene.
 						end = match[3] + tail[1]
 						place = strings.Join(strings.Fields(sent.Text[match[2]:end]), " ")
+						seen[strconv.Itoa(scene)+"\x00"+strings.ToLower(sent.Text[match[2]:match[3]])] = true
 					} else if possessiveGovernsObject(rest) {
 						continue // "Mara's coat": the possessive governs an object, not an elided place
 					}
@@ -91,7 +99,107 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 			}
 		}
 	}
+	// Canon pass: a proper place proven anywhere in the chapter, or supplied
+	// by the caller as book-level canon, resolves its other occurrences
+	// deterministically. "RocBar came next" proves nothing alone, but once
+	// "into RocBar" has proven RocBar a place, the mention is a reference to
+	// that place.
+	facts = append(facts, canonFacts(ctx, canonPlaces(ctx, facts), seen)...)
 	return facts
+}
+
+// canonPlaces collects the names the canon pass may resolve: objects of
+// proper location facts (plus the bare possessive a governed phrase hangs
+// off) and caller-supplied known places, minus any roster character's name.
+func canonPlaces(ctx *chapterContext, facts []types.Fact) []string {
+	surfaces := map[string]bool{}
+	for i := range ctx.sents {
+		for _, mention := range ctx.mentions[i] {
+			surfaces[strings.ToLower(ctx.sents[i].Text[mention.Start:mention.End])] = true
+		}
+	}
+	seen := map[string]bool{}
+	var names []string
+	add := func(name string) {
+		name = strings.Join(strings.Fields(name), " ")
+		key := strings.ToLower(name)
+		base := strings.TrimSuffix(strings.TrimSuffix(key, "'s"), "’s")
+		if name == "" || seen[key] || surfaces[key] || surfaces[base] {
+			return
+		}
+		seen[key] = true
+		names = append(names, name)
+	}
+	for _, fact := range facts {
+		if fact.Qualifier != "proper" {
+			continue
+		}
+		add(fact.Object)
+		for _, mark := range []string{"'s ", "’s "} {
+			if idx := strings.Index(fact.Object, mark); idx > 0 {
+				add(fact.Object[:idx+len(mark)-1])
+			}
+		}
+	}
+	for _, name := range ctx.input.KnownPlaces {
+		add(name)
+	}
+	return names
+}
+
+// canonFacts emits one reference per scene for each canon place occurrence
+// the first pass left unclaimed.
+func canonFacts(ctx *chapterContext, canon []string, seen map[string]bool) []types.Fact {
+	var facts []types.Fact
+	for i, sent := range ctx.sents {
+		for _, name := range canon {
+			for _, start := range literalHits(sent.Text, name) {
+				key := strconv.Itoa(ctx.scene[i]) + "\x00" + strings.ToLower(name)
+				if seen[key] {
+					continue
+				}
+				end := start + len(name)
+				var subjects []string
+				if ctx.quoted(i, start, end) {
+					speaker, ok := ctx.speakerOf[i]
+					if !ok {
+						continue
+					}
+					subjects = []string{speaker}
+				}
+				seen[key] = true
+				facts = append(facts, ctx.fact("setting.location", i, sent.Start+start, sent.Start+end,
+					subjects, name, "reference", "canon:place", .6))
+			}
+		}
+	}
+	return facts
+}
+
+// literalHits finds word-bounded occurrences of name in text.
+func literalHits(text, name string) []int {
+	var hits []int
+	for from := 0; ; {
+		idx := strings.Index(text[from:], name)
+		if idx < 0 {
+			break
+		}
+		start := from + idx
+		end := start + len(name)
+		from = end
+		if start > 0 {
+			if r, _ := utf8.DecodeLastRuneInString(text[:start]); unicode.IsLetter(r) || unicode.IsDigit(r) {
+				continue
+			}
+		}
+		if end < len(text) {
+			if r, _ := utf8.DecodeRuneInString(text[end:]); unicode.IsLetter(r) || unicode.IsDigit(r) {
+				continue
+			}
+		}
+		hits = append(hits, start)
+	}
+	return hits
 }
 
 // properLocation filters a capitalized run after a preposition down to a

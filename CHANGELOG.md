@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02776] - 2026-10-28
+
+### Changed
+- Walking or driving to a named business now counts as evidence the name is a place during entity detection.
+
 ## [1.0.02775] - 2026-10-28
 
 ### Fixed
