@@ -318,10 +318,25 @@ jobs:
             --password "$APPLE_APP_SPECIFIC_PASSWORD" --wait
           xcrun stapler staple "$dmg"
       - uses: actions/upload-artifact@v7
+        id: upload
+        # The hosted macOS runners intermittently time out against the
+        # artifact service (CreateArtifact ETIMEDOUT), losing a DMG that
+        # built fine; the retry below gives the upload a second chance.
+        continue-on-error: true
         with:
           name: macos
           path: dist/*
           if-no-files-found: error
+      - name: Wait before retrying the artifact upload
+        if: steps.upload.outcome == 'failure'
+        run: sleep 30
+      - uses: actions/upload-artifact@v7
+        if: steps.upload.outcome == 'failure'
+        with:
+          name: macos
+          path: dist/*
+          if-no-files-found: error
+          overwrite: true
 
   publish:
     name: Attach to release
