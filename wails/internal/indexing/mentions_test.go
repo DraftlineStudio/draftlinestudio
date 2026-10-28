@@ -462,3 +462,29 @@ func TestIndexBook_CrossChapterAttestation(t *testing.T) {
 	}
 	t.Errorf("expected Vasquez with 2 mentions (ch2 attests ch1), got %+v", book.Analysis.EntityResolution.Entities)
 }
+
+// A business named with a possessive used as a place must carry place
+// evidence instead of possessive-derived strong-person evidence.
+func TestExtractMentions_PlaceUsage(t *testing.T) {
+	text := `Rossiter's stood at the end of a narrow granite lane. They met at Rossiter's after dark. Kira glared at Wade.`
+
+	mentions := ExtractMentions(text, 0)
+	var placeCount int
+	for _, m := range mentions {
+		if m.Text == "Rossiter" {
+			if !m.PlaceEvidence {
+				t.Errorf("place usage not recorded: %+v", m)
+			}
+			if m.StrongPersonEvidence {
+				t.Errorf("possessive place counted as a strong person: %+v", m)
+			}
+			placeCount++
+		}
+		if m.Text == "Wade" && m.PlaceEvidence {
+			t.Errorf("a glared-at person became a place: %+v", m)
+		}
+	}
+	if placeCount != 2 {
+		t.Fatalf("expected two place-evidence mentions, got %d: %+v", placeCount, mentions)
+	}
+}

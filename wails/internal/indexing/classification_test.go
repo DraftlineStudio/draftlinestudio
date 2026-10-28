@@ -97,3 +97,25 @@ func TestApplyEntityDecisionsSkipsAmbiguousNames(t *testing.T) {
 		}
 	}
 }
+
+// An entity never seen acting, whose mentions all read as locations, is a
+// place even when its name looks like a person's.
+func TestClassifyResolvedEntitiesPlaceUsageOutvotesNameShape(t *testing.T) {
+	entities := []entityresolution.Entity{
+		{ID: "pub", Canonical: "Rossiter's", MentionIDs: []string{"p1", "p2"}},
+		{ID: "owner", Canonical: "Rossiter", MentionIDs: []string{"o1", "o2"}},
+	}
+	mentions := []entityresolution.Mention{
+		{ID: "p1", SentenceID: "s1", PlaceEvidence: true, PersonEvidence: true},
+		{ID: "p2", SentenceID: "s2", PlaceEvidence: true},
+		{ID: "o1", SentenceID: "s3", PersonEvidence: true, ActorEvidence: true, StrongPersonEvidence: true},
+		{ID: "o2", SentenceID: "s4", PersonEvidence: true},
+	}
+	ClassifyResolvedEntities(entities, mentions)
+	if entities[0].Kind != "place" {
+		t.Fatalf("place-usage entity classified %q: %+v", entities[0].Kind, entities[0])
+	}
+	if entities[1].Kind != "person" {
+		t.Fatalf("acting character classified %q: %+v", entities[1].Kind, entities[1])
+	}
+}

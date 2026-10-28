@@ -94,7 +94,7 @@ func ClassifyResolvedEntities(entities []entityresolution.Entity, mentions []ent
 
 	for i := range entities {
 		entity := &entities[i]
-		personEvidence, nonPersonEvidence, strongEvidence := 0, 0, 0
+		personEvidence, nonPersonEvidence, strongEvidence, placeEvidence := 0, 0, 0, 0
 		personContexts := map[string]bool{}
 		actorContexts := map[string]bool{}
 		supportedContexts := map[string]bool{}
@@ -127,9 +127,21 @@ func ClassifyResolvedEntities(entities []entityresolution.Entity, mentions []ent
 			if mention.StrongPersonEvidence {
 				strongEvidence++
 			}
+			if mention.PlaceEvidence {
+				placeEvidence++
+			}
 		}
 
 		kind := lexicalEntityKind(entity.Canonical)
+		// Usage outvotes name shape: an entity never seen speaking or acting
+		// whose mentions sit behind locative prepositions or place
+		// predication is a place, whatever its name looks like.
+		placeUsage := len(actorContexts) == 0 && len(entity.Titles) == 0 &&
+			(placeEvidence >= 2 && placeEvidence >= personEvidence ||
+				placeEvidence == 1 && personEvidence == 0 && strongEvidence == 0)
+		if placeUsage && (kind == "" || kind == "person") {
+			kind = "place"
+		}
 		if kind == "" && (len(entity.Titles) > 0 || len(actorContexts) > 0 || personEvidence > nonPersonEvidence) {
 			kind = "person"
 		}

@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02774] - 2026-10-28
+
+### Fixed
+- Detected businesses and places with person-like names are now classified as places instead of characters when the story uses them as locations.
+
 ## [1.0.02773] - 2026-10-28
 
 ### Fixed

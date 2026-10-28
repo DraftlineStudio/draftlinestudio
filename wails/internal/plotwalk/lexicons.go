@@ -53,6 +53,11 @@ var (
 
 	locativePrepRe = regexp.MustCompile(`(?i)\b(?:in|on|at|off|across|between|beside|near|over|behind|along|above|below)\b`)
 
+	// placeClauseRe: a locative preposition whose clause reaches a concrete
+	// place word. "stood at the end of a narrow granite lane" passes;
+	// "sat heavily in his memory" does not.
+	placeClauseRe = regexp.MustCompile(`(?i)\b(?:in|on|at|off|across|between|beside|near|over|behind|along|above|below|beneath|beyond)\b[^.!?;]*?\b(?:` + placeNouns[3:len(placeNouns)-1] + `|building|corner|block|lot|lane|boulevard|row|strip|district|quarter|waterfront|crossing|promenade|grounds|premises)\b`)
+
 	// locationRe: a preposition, an article or possessive pronoun, up to two
 	// modifiers, ending in a place noun.
 	locationRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beneath|beyond|under|across|through|toward|towards)\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
@@ -81,7 +86,6 @@ var properPlaceStop = map[string]bool{
 }
 
 var (
-
 	knowledgeLearnRe = regexp.MustCompile(`(?i)\b(?:learn(?:ed|t|s|ing)?|discover(?:ed|s|ing)?|found\s+out|realiz(?:ed|es|ing)|notic(?:ed|es|ing)|recogniz(?:ed|es|ing)|became\s+aware)\b`)
 	knowledgeKnowRe  = regexp.MustCompile(`(?i)\b(?:knows?|knew|underst(?:ood|ands?)|remembers?|remembered|believes?|believed|suspects?|suspected|is\s+aware|was\s+aware|were\s+aware)\b`)
 	knowledgeShareRe = regexp.MustCompile(`(?i)\b(?:tells?|told|informs?|informed|warns?|warned|explains?|explained|reveals?|revealed|shares?|shared|admits?|admitted|confess(?:es|ed)?|withholds?|withheld)\b`)

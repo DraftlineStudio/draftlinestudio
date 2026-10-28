@@ -348,3 +348,23 @@ func TestGuessRosterJoinsFullNames(t *testing.T) {
 		t.Fatalf("auto-roster: %+v", roster)
 	}
 }
+
+func TestPlaceContext(t *testing.T) {
+	cases := []struct {
+		text string
+		name string
+		want bool
+	}{
+		{"They met at Rossiter's after dark.", "Rossiter's", true},
+		{"Rossiter's stood at the end of a narrow granite lane.", "Rossiter's", true},
+		{"Kira glared at Wade.", "Wade", false},
+		{"Wade pointed at Kira.", "Kira", false},
+		{"The name Rossiter's sat heavily in his memory.", "Rossiter's", false},
+	}
+	for _, c := range cases {
+		start := strings.Index(c.text, c.name)
+		if got := PlaceContext(c.text, start, start+len(c.name)); got != c.want {
+			t.Errorf("PlaceContext(%q, %q) = %v, want %v", c.text, c.name, got, c.want)
+		}
+	}
+}

@@ -70,7 +70,7 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 		// preposition rule: the phrase must be possessive or NER-endorsed,
 		// or a lone capitalized subject doing the sitting is a person.
 		if match := placePredicationRe.FindStringSubmatchIndex(sent.Text); match != nil &&
-			sent.Kind == "narration" && locativePrepRe.MatchString(sent.Text[match[1]:]) &&
+			sent.Kind == "narration" && placeClauseRe.MatchString(sentenceClause(sent.Text[match[1]:])) &&
 			!overlapsAny(claimed, match[2], match[3]) {
 			if place, confidence, producer, ok := properLocation(ctx, i, sent.Text, match); ok {
 				possessive := strings.HasSuffix(sent.Text[match[2]:match[3]], "'s") || strings.HasSuffix(sent.Text[match[2]:match[3]], "’s")
@@ -129,6 +129,14 @@ func emitProper(ctx *chapterContext, facts *[]types.Fact, seen map[string]bool, 
 	sent := ctx.sents[sentIdx]
 	*facts = append(*facts, ctx.fact("setting.location", sentIdx, sent.Start+start, sent.Start+end,
 		subjects, place, "proper", producer, confidence))
+}
+
+// sentenceClause cuts the text at the first sentence-internal boundary.
+func sentenceClause(text string) string {
+	if cut := strings.IndexAny(text, ".!?;\n"); cut >= 0 {
+		return text[:cut]
+	}
+	return text
 }
 
 func overlapsAny(spans [][2]int, start, end int) bool {

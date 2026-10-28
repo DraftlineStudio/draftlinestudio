@@ -7,6 +7,7 @@ import (
 	"unicode/utf8"
 
 	"draftline/internal/entityresolution"
+	"draftline/internal/plotwalk"
 )
 
 // Phase 1 of the character pipeline: mention extraction.
@@ -511,7 +512,10 @@ func buildMention(text string, run []wordSpan, chapter, seq int, runInitial bool
 		fpKilled = true
 	}
 	actor := !last.possessive && hasActorContext(text, last.baseEnd)
-	strongPerson := hasHonorific || actor || last.possessive || (nlpPerson && len(nameWords) >= 2)
+	// Usage decides over name shape: a business named with a possessive
+	// ("O'Callaghan's" the pub) must not count its own name as a person.
+	place := plotwalk.PlaceContext(text, spanStart, last.rawEnd)
+	strongPerson := hasHonorific || actor || (last.possessive && !place) || (nlpPerson && len(nameWords) >= 2 && !place)
 
 	commonCount := 0
 	tokens := make([]string, 0, len(nameWords))
@@ -543,6 +547,7 @@ func buildMention(text string, run []wordSpan, chapter, seq int, runInitial bool
 			PersonEvidence:       nlpPerson,
 			NonPersonEvidence:    nlpNonPerson,
 			StrongPersonEvidence: strongPerson,
+			PlaceEvidence:        place,
 		},
 		nlpPerson:    nlpPerson,
 		nlpNonPerson: nlpNonPerson,

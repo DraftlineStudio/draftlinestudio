@@ -14,6 +14,7 @@ type Mention struct {
 	PersonEvidence       bool   `json:"person_evidence,omitempty"`
 	NonPersonEvidence    bool   `json:"non_person_evidence,omitempty"`
 	StrongPersonEvidence bool   `json:"strong_person_evidence,omitempty"`
+	PlaceEvidence        bool   `json:"place_evidence,omitempty"`
 
 	// Computed during resolution (not stored in JSON input)
 	NormalizedHead string   `json:"-"` // Name head after stripping titles (e.g., "Ruiz")
