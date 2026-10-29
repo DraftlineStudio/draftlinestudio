@@ -389,6 +389,20 @@ func TestLocationCanonShortVariant(t *testing.T) {
 	}
 }
 
+func TestEntityFocusSwitchesOnMistaggedBrandName(t *testing.T) {
+	// The POS tagger calls LoopBar a verb in this context; the camel-case
+	// shape must carry the focus switch anyway, or the second copular binds
+	// its facts to the first entity.
+	text := "Harlow's stood at the end of a narrow granite lane. It was a Welsh tavern, open since before anyone could say. LoopBar came next. It was a loud dancehall concept with mirrored walls."
+	kinds := map[string]string{}
+	for _, fact := range factsOfType(extract(t, text), "entity.kind") {
+		kinds[firstSubject(fact)] = fact.Object
+	}
+	if kinds["Harlow's"] != "tavern" || kinds["LoopBar"] != "dancehall" {
+		t.Fatalf("focus did not switch on the mis-tagged name: %+v", kinds)
+	}
+}
+
 func TestEntityFragmentDetails(t *testing.T) {
 	text := "The Brass Ox came next. Velvet rope out front, doormen in waistcoats even on a weekday."
 	details := map[string]string{}

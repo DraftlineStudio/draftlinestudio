@@ -38,7 +38,7 @@ var (
 	// classCutRe ends the class segment of a copular complement before any
 	// modifier clause ("an Irish pub | with a late-night kitchen") or
 	// reduced relative ("bar concepts | focused on loud music").
-	classCutRe = regexp.MustCompile(`[,;]|\s(?i:with|at|in|on|near|for|of|from|by|over|behind|beside|above|below|along|across|beyond|toward|towards|that|which|where|focused|known|famous|devoted|dedicated|built|centered|aimed)\s`)
+	classCutRe = regexp.MustCompile(`[,;]|\s(?i:with|at|in|on|near|for|of|from|by|over|behind|beside|above|below|along|across|beyond|toward|towards|that|which|where|and|but|or|though|focused|known|famous|devoted|dedicated|built|centered|aimed)\s`)
 
 	// placeNounExactRe: one word that is a place noun; placeNounWordRe finds
 	// them inside a segment.
@@ -152,7 +152,12 @@ func properSubject(ctx *chapterContext, sentIdx int) string {
 	end := first
 	for end < len(toks) && end-first < 5 {
 		tag := toks[end].tag
-		if tag == "NNP" || tag == "NNPS" || (tag == "POS" && end > first) {
+		// Brand camel case joins the run whatever the tagger said: the
+		// perceptron mis-tags unknown coinages by context ("RocBar came
+		// next" tags RocBar as a verb mid-chapter), and the word's shape is
+		// stronger evidence than its guess.
+		if tag == "NNP" || tag == "NNPS" || (tag == "POS" && end > first) ||
+			(startsUpper(toks[end].text) && brandCapital(toks[end].text)) {
 			end++
 			continue
 		}
