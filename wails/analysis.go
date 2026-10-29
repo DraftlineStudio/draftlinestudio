@@ -2,6 +2,7 @@ package main
 
 import (
 	"fmt"
+	"runtime/debug"
 
 	"draftline/internal/dialogue"
 	"draftline/internal/indexing"
@@ -20,6 +21,9 @@ func (a *App) AnalyzeBook(bookData types.BookData) types.FullAnalysisResult {
 		return types.FullAnalysisResult{Success: false, Error: analysisBusyMessage}
 	}
 	defer done()
+	// Analysis churns through far more heap than its result keeps; hand that
+	// slack back to the OS instead of letting it sit as resident memory.
+	defer func() { go debug.FreeOSMemory() }()
 
 	chapterCount := len(indexing.AllChapters(&bookData))
 	a.emitAnalysisProgress(types.StoryAnalysisProgress{
