@@ -11,25 +11,26 @@ vi.mock('../store/readAloudStore', () => ({
 
 let readAloudStatus = 'idle'
 
-import { shouldDoze, dozeBlocked, HIDDEN_DOZE_MS, BLUR_DOZE_MS } from './doze'
+import { dozeTier, dozeBlocked, HIDDEN_DOZE_MS, BLUR_LEAN_MS } from './doze'
 import { useDozeStore } from '../store/dozeStore'
 import { useBookStore } from '../store/bookStore'
 import { useAppStore } from '../store/appStore'
 
-describe('shouldDoze', () => {
-  it('dozes a hidden window after its short delay', () => {
-    expect(shouldDoze(HIDDEN_DOZE_MS, null, 0)).toBe(true)
-    expect(shouldDoze(HIDDEN_DOZE_MS - 1, null, 0)).toBe(false)
+describe('dozeTier', () => {
+  it('fully dozes a hidden window after its short delay', () => {
+    expect(dozeTier(HIDDEN_DOZE_MS, 0, true)).toBe('doze')
+    expect(dozeTier(HIDDEN_DOZE_MS - 1, 0, true)).toBe('awake')
   })
 
-  it('dozes a merely unfocused window only after the longer delay', () => {
-    expect(shouldDoze(BLUR_DOZE_MS, 0, null)).toBe(true)
-    expect(shouldDoze(BLUR_DOZE_MS - 1, 0, null)).toBe(false)
-    expect(shouldDoze(HIDDEN_DOZE_MS, 0, null)).toBe(false)
+  it('only leans a visible unfocused window, after the longer delay', () => {
+    expect(dozeTier(BLUR_LEAN_MS, 0, false)).toBe('lean')
+    expect(dozeTier(BLUR_LEAN_MS - 1, 0, false)).toBe('awake')
+    expect(dozeTier(HIDDEN_DOZE_MS, 0, false)).toBe('awake')
   })
 
-  it('never dozes while focused and visible', () => {
-    expect(shouldDoze(Number.MAX_SAFE_INTEGER, null, null)).toBe(false)
+  it('stays awake while present', () => {
+    expect(dozeTier(Number.MAX_SAFE_INTEGER, null, false)).toBe('awake')
+    expect(dozeTier(Number.MAX_SAFE_INTEGER, null, true)).toBe('awake')
   })
 })
 

@@ -4,23 +4,27 @@ import { useBookStore } from '../store/bookStore'
 import { useAppStore } from '../store/appStore'
 import { useReadAloudStore } from '../store/readAloudStore'
 
-/** A hidden window (minimized, other workspace) dozes quickly; a merely
- * unfocused one waits longer, since side-by-side reference reading is a
- * normal way to write. */
+/** A hidden window (minimized, other workspace) fully dozes: the workspace
+ * is torn down and rebuilt from the stores on wake. A window that is visible
+ * but unfocused only leans — the Go side frees what it can reload — because
+ * reading the manuscript beside another app is a normal way to write. */
 export const HIDDEN_DOZE_MS = 5_000
-export const BLUR_DOZE_MS = 20_000
+export const BLUR_LEAN_MS = 20_000
 const CHECK_MS = 1_000
 
-/** Pure doze decision, given when the window lost focus and visibility
- * (null while it has them). Exported for its tests. */
-export function shouldDoze(now: number, blurredAt: number | null, hiddenAt: number | null): boolean {
-  if (hiddenAt !== null && now - hiddenAt >= HIDDEN_DOZE_MS) return true
-  return blurredAt !== null && now - blurredAt >= BLUR_DOZE_MS
+export type DozeTier = 'awake' | 'lean' | 'doze'
+
+/** Pure tier decision, given how long the window has been away and whether
+ * it is hidden right now. Exported for its tests. */
+export function dozeTier(now: number, awaySince: number | null, hidden: boolean): DozeTier {
+  if (awaySince === null) return 'awake'
+  if (hidden) return now - awaySince >= HIDDEN_DOZE_MS ? 'doze' : 'awake'
+  return now - awaySince >= BLUR_LEAN_MS ? 'lean' : 'awake'
 }
 
-/** Anything that would lose transient state or interrupt the writer blocks
- * dozing: open dialogs hold unsaved edits, Read Aloud is audible in the
- * background, and an opening book must not have its overlay torn down. */
+/** Anything that would lose transient state blocks the full doze (leaning is
+ * always safe): open dialogs hold unsaved edits, Read Aloud keeps playing in
+ * the background, and an opening book must not have its overlay torn down. */
 export function dozeBlocked(): boolean {
   const book = useBookStore.getState()
   if (book.isOpening) return true
@@ -44,67 +48,68 @@ function snapshotPlace(): WakeSnapshot | null {
   }
 }
 
-let blurredAt: number | null = null
-let hiddenAt: number | null = null
-let timer: ReturnType<typeof setInterval> | null = null
+let awaySince: number | null = null
+let leaning = false
 
-function stopTimer(): void {
-  if (timer) clearInterval(timer)
-  timer = null
+function enterLean(): void {
+  if (leaning) return
+  leaning = true
+  void SetAppDozing(true)
 }
 
 function enterDoze(): void {
-  stopTimer()
+  leaning = true
   useDozeStore.getState().enterDoze(snapshotPlace())
   void SetAppDozing(true)
 }
 
-/** Wakes immediately, from a focus event or a click on the resting screen. */
+/** Wakes everything; safe to call at any time, from any signal. */
 export function wakeNow(): void {
-  blurredAt = null
-  hiddenAt = null
-  stopTimer()
-  if (!useDozeStore.getState().dozing) return
-  useDozeStore.getState().wake()
-  void SetAppDozing(false)
+  awaySince = null
+  if (useDozeStore.getState().dozing) useDozeStore.getState().wake()
+  if (leaning) {
+    leaning = false
+    void SetAppDozing(false)
+  }
 }
 
+/** One poll of the real window state. Focus and blur events are unreliable
+ * in the embedded webview, so presence is read, never inferred from events;
+ * the listeners below only make waking instant. */
 function tick(): void {
-  if (useDozeStore.getState().dozing) return
-  if (!shouldDoze(Date.now(), blurredAt, hiddenAt) || dozeBlocked()) return
-  enterDoze()
+  const hidden = document.visibilityState === 'hidden'
+  if (!hidden && document.hasFocus()) {
+    wakeNow()
+    return
+  }
+  if (!hidden && useDozeStore.getState().dozing) {
+    // Visible again (restored, workspace switch back) but not yet focused:
+    // the writer can see the window, so rebuild it.
+    wakeNow()
+    awaySince = Date.now()
+    return
+  }
+  if (awaySince === null) awaySince = Date.now()
+  const tier = dozeTier(Date.now(), awaySince, hidden)
+  if (tier === 'doze' && !useDozeStore.getState().dozing && !dozeBlocked()) enterDoze()
+  else if (tier === 'lean') enterLean()
 }
 
-function away(): void {
-  if (!timer) timer = setInterval(tick, CHECK_MS)
-}
-
-/** Wires the focus listeners that drive dozing. Returns the teardown. */
+/** Starts the presence poll and the instant-wake listeners. Returns the
+ * teardown. */
 export function startDozeController(): () => void {
-  const onBlur = () => {
-    if (blurredAt === null) blurredAt = Date.now()
-    away()
-  }
-  const onFocus = () => wakeNow()
-  const onVisibility = () => {
-    if (document.visibilityState === 'hidden') {
-      if (hiddenAt === null) hiddenAt = Date.now()
-      away()
-    } else {
-      // Visible again but possibly still unfocused: wake, and let a lasting
-      // blur start its own longer countdown.
-      wakeNow()
-      if (!document.hasFocus()) onBlur()
-    }
-  }
-
-  window.addEventListener('blur', onBlur)
-  window.addEventListener('focus', onFocus)
+  const timer = setInterval(tick, CHECK_MS)
+  const onWakeSignal = () => wakeNow()
+  const onVisibility = () => tick()
+  window.addEventListener('focus', onWakeSignal)
+  window.addEventListener('pointerdown', onWakeSignal)
+  window.addEventListener('keydown', onWakeSignal)
   document.addEventListener('visibilitychange', onVisibility)
   return () => {
-    window.removeEventListener('blur', onBlur)
-    window.removeEventListener('focus', onFocus)
+    clearInterval(timer)
+    window.removeEventListener('focus', onWakeSignal)
+    window.removeEventListener('pointerdown', onWakeSignal)
+    window.removeEventListener('keydown', onWakeSignal)
     document.removeEventListener('visibilitychange', onVisibility)
-    stopTimer()
   }
 }

@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02784] - 2026-10-29
+
+### Fixed
+- Background resting now only takes over a hidden window, a visible unfocused one just trims memory quietly, and any click, keypress, or focus wakes it instantly.
+
 ## [1.0.02783] - 2026-10-29
 
 ### Added
