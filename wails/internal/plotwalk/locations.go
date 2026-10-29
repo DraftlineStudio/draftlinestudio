@@ -26,7 +26,7 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 	// deterministically. "RocBar came next" proves nothing alone, but once
 	// "into RocBar" has proven RocBar a place, the mention is a reference to
 	// that place.
-	facts = append(facts, canonFacts(ctx, canonPlaces(ctx, facts), seen)...)
+	facts = append(facts, canonFacts(ctx, canonPlaces(ctx, facts), facts, seen)...)
 	return facts
 }
 
@@ -61,8 +61,13 @@ func primaryLocationFacts(ctx *chapterContext) ([]types.Fact, map[string]bool) {
 		lexiconMatches := locationRe.FindAllStringSubmatchIndex(sent.Text, -1)
 		lexiconMatches = append(lexiconMatches, motionToPlaceRe.FindAllStringSubmatchIndex(sent.Text, -1)...)
 		for _, match := range lexiconMatches {
-			emit(match[0], match[1], sent.Text[match[2]:match[3]], .75)
-			claimed = append(claimed, [2]int{match[0], match[1]})
+			end, placeEnd := match[1], match[3]
+			if tail := compoundTailRe.FindStringIndex(sent.Text[end:]); tail != nil {
+				end += tail[1]
+				placeEnd = end
+			}
+			emit(match[0], end, sent.Text[match[2]:placeEnd], .75)
+			claimed = append(claimed, [2]int{match[0], end})
 		}
 		for _, mention := range ctx.mentions[i] {
 			rest := sent.Text[mention.End:]
@@ -97,6 +102,23 @@ func primaryLocationFacts(ctx *chapterContext) ([]types.Fact, map[string]bool) {
 					}
 				}
 				emitProper(ctx, &facts, seen, scene, i, match[2], end, place, confidence, producer)
+				claimed = append(claimed, [2]int{match[2], end})
+				// Coordination: "between JoKo's and The Brass Ox" proves both.
+				for {
+					coord := coordPlaceRe.FindStringSubmatchIndex(sent.Text[end:])
+					if coord == nil {
+						break
+					}
+					cstart, cend := end+coord[2], end+coord[3]
+					pseudo := []int{cstart, cend, cstart, cend}
+					cplace, cconf, cprod, cok := properLocation(ctx, i, sent.Text, pseudo)
+					if !cok {
+						break
+					}
+					emitProper(ctx, &facts, seen, scene, i, cstart, cend, cplace, cconf, cprod)
+					claimed = append(claimed, [2]int{cstart, cend})
+					end = cend
+				}
 			}
 		}
 		// Predication: a sentence opening with a proper noun that sits,
@@ -104,11 +126,11 @@ func primaryLocationFacts(ctx *chapterContext) ([]types.Fact, map[string]bool) {
 		// preposition rule: the phrase must be possessive or NER-endorsed,
 		// or a lone capitalized subject doing the sitting is a person.
 		if match := placePredicationRe.FindStringSubmatchIndex(sent.Text); match != nil &&
-			sent.Kind == "narration" && placeClauseRe.MatchString(sentenceClause(sent.Text[match[1]:])) &&
+			sent.Kind == "narration" && predicationClause(sentenceClause(sent.Text[match[1]:])) &&
 			!overlapsAny(claimed, match[2], match[3]) {
 			if place, confidence, producer, ok := properLocation(ctx, i, sent.Text, match); ok {
 				possessive := possessiveSpan(sent.Text[match[2]:match[3]])
-				if possessive || producer == "ner:place" {
+				if possessive || producer == "ner:place" || structuralPlaceShield(sent.Text[match[2]:match[3]]) {
 					emitProper(ctx, &facts, seen, scene, i, match[2], match[3], place, confidence, producer)
 				}
 			}
@@ -165,31 +187,54 @@ func canonPlaces(ctx *chapterContext, facts []types.Fact) []string {
 
 // canonFacts emits one reference per scene for each canon place occurrence
 // the first pass left unclaimed.
-func canonFacts(ctx *chapterContext, canon []string, seen map[string]bool) []types.Fact {
+func canonFacts(ctx *chapterContext, canon []string, existing []types.Fact, seen map[string]bool) []types.Fact {
+	claimedAt := map[int][][2]int{}
+	for _, fact := range existing {
+		if fact.Type == "setting.location" {
+			claimedAt[fact.SentenceIndex] = append(claimedAt[fact.SentenceIndex], [2]int{fact.StartOffset, fact.EndOffset})
+		}
+	}
 	var facts []types.Fact
 	for i, sent := range ctx.sents {
 		for _, name := range canon {
-			for _, start := range literalHits(sent.Text, name) {
-				key := strconv.Itoa(ctx.scene[i]) + "\x00" + strings.ToLower(name)
-				if seen[key] {
-					continue
-				}
-				end := start + len(name)
-				var subjects []string
-				if ctx.quoted(i, start, end) {
-					speaker, ok := ctx.speakerOf[i]
-					if !ok {
+			for _, variant := range canonVariants(name) {
+				for _, start := range literalHits(sent.Text, variant) {
+					key := strconv.Itoa(ctx.scene[i]) + "\x00" + strings.ToLower(name)
+					if seen[key] {
 						continue
 					}
-					subjects = []string{speaker}
+					end := start + len(variant)
+					if overlapsAny(claimedAt[i], sent.Start+start, sent.Start+end) {
+						continue // the span already carries a location fact
+					}
+					var subjects []string
+					if ctx.quoted(i, start, end) {
+						speaker, ok := ctx.speakerOf[i]
+						if !ok {
+							continue
+						}
+						subjects = []string{speaker}
+					}
+					seen[key] = true
+					facts = append(facts, ctx.fact("setting.location", i, sent.Start+start, sent.Start+end,
+						subjects, name, "reference", "canon:place", .6))
 				}
-				seen[key] = true
-				facts = append(facts, ctx.fact("setting.location", i, sent.Start+start, sent.Start+end,
-					subjects, name, "reference", "canon:place", .6))
 			}
 		}
 	}
 	return facts
+}
+
+// canonVariants lists the short forms a canon name may appear under: itself
+// first, then its last token with a possessive ("El Hefe" → "Hefe's").
+func canonVariants(name string) []string {
+	variants := []string{name}
+	tokens := strings.Fields(name)
+	last := strings.TrimSuffix(strings.TrimSuffix(tokens[len(tokens)-1], "’s"), "'s")
+	if len(tokens) > 1 && len(last) > 2 {
+		variants = append(variants, last+"'s", last+"’s")
+	}
+	return variants
 }
 
 // literalHits finds word-bounded occurrences of name in text.
@@ -237,8 +282,8 @@ func properLocation(ctx *chapterContext, sentIdx int, text string, match []int) 
 		return "", 0, "", false // a bare character name after "at" is a person, not a place
 	}
 	person, nonPerson := ctx.nerClassification(ctx.sents[sentIdx].Start+match[2], ctx.sents[sentIdx].Start+match[3])
-	if person && !possessive {
-		return "", 0, "", false
+	if person && !possessive && !structuralPlaceShield(text[match[2]:match[3]]) {
+		return "", 0, "", false // NER person, and nothing in the name's shape refutes it
 	}
 	place = strings.Join(strings.Fields(text[match[2]:match[3]]), " ")
 	if nonPerson {

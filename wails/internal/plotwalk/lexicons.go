@@ -60,7 +60,7 @@ var (
 
 	// locationRe: a preposition, an article or possessive pronoun, up to two
 	// modifiers, ending in a place noun.
-	locationRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beneath|beyond|under|across|through|toward|towards)\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
+	locationRe = regexp.MustCompile(`(?i)\b(?:in|into|inside|at|near|outside|behind|beneath|beyond|under|across|through|toward|towards|between|beside|along|past|opposite)\s+(?:the|a|an|his|her|their|its)\s+((?:[\pL-]+\s+){0,2}?` + placeNouns + `)\b`)
 
 	// motionToPlaceRe: the lexicon rule's shape behind a motion verb's "to"
 	// ("went to the station").
@@ -79,7 +79,23 @@ var (
 	// a named place the place-noun lexicon cannot know ("at Vinnie's",
 	// "into The Rusty Anchor"). Precision comes from the filters in
 	// properLocation, not the pattern.
-	properPlaceRe = regexp.MustCompile(`\b(?:in|into|inside|at|near|outside|behind|beyond|toward|towards)\s+(?:the\s+)?(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})`)
+	properPlaceRe = regexp.MustCompile(`\b(?:in|into|inside|at|near|outside|behind|beyond|toward|towards|between|beside|along|past|opposite)\s+(?:the\s+)?(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})`)
+
+	// coordPlaceRe continues a proven place across a coordination: the
+	// "and El Brinco" after "between JoKo's".
+	coordPlaceRe = regexp.MustCompile(`^(?:\s*,)?\s+and\s+(?:the\s+)?(\p{Lu}[\pL'’-]*(?:\s+\p{Lu}[\pL'’-]*){0,3})`)
+
+	// compoundTailRe extends a lexicon place noun that is really a modifier
+	// ("a bar district" is a district, not a bar).
+	compoundTailRe = regexp.MustCompile(`^\s+(?i:district|quarter|strip|row|complex|grounds|lot|floor|level|wing|annex|crawl|scene)\b`)
+
+	// predicationStateRe: a state adjective right after a predication verb is
+	// something buildings do ("sat dark", "stood empty").
+	predicationStateRe = regexp.MustCompile(`(?i)^\s*(?:dark|empty|silent|quiet|shuttered|closed|unlit|dim|abandoned|deserted|squat|low)\b`)
+
+	// locativePronounRe: a spatial preposition aimed at a pronoun ("beside
+	// it", "across from them") anchors a predication spatially.
+	locativePronounRe = regexp.MustCompile(`(?i)\b(?:beside|behind|above|below|beneath|opposite|across\s+from|next\s+to)\s+(?:it|them)\b`)
 
 	// motionToRe: bare "to" names a place only after a motion verb ("walked
 	// to RocBar"); speech and transfer take people ("talked to Mara").
@@ -112,6 +128,14 @@ var (
 	knowledgeShareRe = regexp.MustCompile(`(?i)\b(?:tells?|told|informs?|informed|warns?|warned|explains?|explained|reveals?|revealed|shares?|shared|admits?|admitted|confess(?:es|ed)?|withholds?|withheld)\b`)
 	negationBeforeRe = regexp.MustCompile(`(?i)\b(?:didn['’]t|did\s+not|doesn['’]t|does\s+not|don['’]t|do\s+not|couldn['’]t|could\s+not|can['’]t|cannot|never|not)\s*$`)
 )
+
+// predicationClause reports whether the clause after a predication verb
+// anchors it spatially: a locative reaching a concrete place noun, a state
+// adjective, or a spatial preposition aimed at a pronoun. "sat heavily in
+// his memory" passes none of them.
+func predicationClause(clause string) bool {
+	return placeClauseRe.MatchString(clause) || predicationStateRe.MatchString(clause) || locativePronounRe.MatchString(clause)
+}
 
 // wordToken is one word with its byte offsets in the scanned text.
 type wordToken struct {

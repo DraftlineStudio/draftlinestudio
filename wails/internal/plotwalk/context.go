@@ -115,13 +115,14 @@ func PlaceContext(text string, start, end int) bool {
 	}
 	after := text[end:]
 	if match := predicationAfterRe.FindStringIndex(after); match != nil {
-		// The verb needs a locative nearby, or "The Anchor sat heavily in
-		// his memory" style metaphor slips through.
+		// The verb needs a spatial anchor — a locative reaching a place
+		// noun, a state adjective, or a preposition aimed at a pronoun — or
+		// "The Anchor sat heavily in his memory" style metaphor slips through.
 		clause := after[match[1]:]
 		if cut := strings.IndexAny(clause, ".!?\n"); cut >= 0 {
 			clause = clause[:cut]
 		}
-		if placeClauseRe.MatchString(clause) {
+		if predicationClause(clause) {
 			return true
 		}
 	}

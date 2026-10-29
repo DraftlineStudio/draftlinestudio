@@ -318,6 +318,77 @@ func TestLocationOfPhrase(t *testing.T) {
 	}
 }
 
+func TestLocationPredicationStateAdjective(t *testing.T) {
+	text := "Harlow's Pie Stand sat dark beside it at that hour, windows papered over."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Harlow's Pie Stand" {
+		t.Fatalf("state-adjective predication: %+v", facts)
+	}
+}
+
+func TestLocationBetweenCoordination(t *testing.T) {
+	text := "They parked between JoKo's and The Brass Ox."
+	facts := factsOfType(extract(t, text), "setting.location")
+	objects := map[string]bool{}
+	for _, fact := range facts {
+		objects[fact.Object] = true
+	}
+	if !objects["JoKo's"] || !objects["The Brass Ox"] {
+		t.Fatalf("coordinated places: %+v", facts)
+	}
+}
+
+func TestLocationCompoundNoun(t *testing.T) {
+	text := "The shop shouldn't have worked in a bar district."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "bar district" {
+		t.Fatalf("compound place noun: %+v", facts)
+	}
+}
+
+func TestEntityKindOneOfThose(t *testing.T) {
+	text := "The Brass Ox came next. It was one of those velvet lounge concepts focused on quiet."
+	kinds := factsOfType(extract(t, text), "entity.kind")
+	if len(kinds) != 1 || kinds[0].Object != "lounge" || firstSubject(kinds[0]) != "The Brass Ox" {
+		t.Fatalf("one-of-those copular kind: %+v", kinds)
+	}
+}
+
+func TestEntityAliasSelfStyled(t *testing.T) {
+	text := "The Brass Ox came next. “Oxhouse Cantina,” they called themselves."
+	aliases := factsOfType(extract(t, text), "entity.alias")
+	if len(aliases) != 1 || aliases[0].Object != "Oxhouse Cantina" || aliases[0].Qualifier != "self-styled" {
+		t.Fatalf("self-styled alias: %+v", aliases)
+	}
+	if firstSubject(aliases[0]) != "The Brass Ox" {
+		t.Fatalf("self-styled alias subject: %+v", aliases[0])
+	}
+}
+
+func TestEntityOwnedFeatureDetails(t *testing.T) {
+	text := "They parked between JoKo's and The Brass Ox. Ox's cedar planter boxes lined the walk in front of a weathered tin facade."
+	details := map[string]string{}
+	for _, fact := range factsOfType(extract(t, text), "entity.detail") {
+		details[fact.Object] = firstSubject(fact)
+	}
+	if details["cedar planter boxes"] != "The Brass Ox" || details["weathered tin facade"] != "The Brass Ox" {
+		t.Fatalf("owned-feature details: %+v", details)
+	}
+}
+
+func TestLocationCanonShortVariant(t *testing.T) {
+	text := "They parked between JoKo's and The Brass Fox.\n\n* * *\n\nFox's doorway reeked of fryer oil all the same."
+	variants := 0
+	for _, fact := range factsOfType(extract(t, text), "setting.location") {
+		if fact.Qualifier == "reference" && fact.Object == "The Brass Fox" {
+			variants++
+		}
+	}
+	if variants != 1 {
+		t.Fatalf("short possessive variant did not resolve to canon: %d references", variants)
+	}
+}
+
 func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
 	text := "Mara sat in the dark, at a loss, in the morning light."
 	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {
@@ -510,6 +581,7 @@ func TestPlaceContext(t *testing.T) {
 		{"The name Rossiter's sat heavily in his memory.", "Rossiter's", false},
 		{"He found the note in Wendell's coat.", "Wendell's", false},
 		{"They walked back to Rossiter's after the show.", "Rossiter's", true},
+		{"Rossiter's sat dark beside it at that hour.", "Rossiter's", true},
 		{"Kira talked to Wade.", "Wade", false},
 		{"They ate at Wendell's back room near the kitchen.", "Wendell's", true},
 		{"Dinner at Wendell's was always loud.", "Wendell's", true},

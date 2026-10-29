@@ -25,9 +25,24 @@ var (
 	// focus thread resolves.
 	copularRe = regexp.MustCompile(`^\s*(?:It|This|That)\s+(?i:was|is|had\s+been|became|remained|would\s+become)\s+(?:(?i:a|an|the)\s+)?`)
 
+	// oneOfRe: the "one of those" hedge in front of a copular class.
+	oneOfRe = regexp.MustCompile(`^(?i:one\s+of\s+(?:those|these|the)\s+)`)
+
+	// selfNameRe: a quoted name a business gives itself.
+	selfNameRe = regexp.MustCompile(`[“"]\s*(\p{Lu}[^”"]{1,40}?)[,.!]?\s*[”"],?\s+(?i:they|it)\s+call(?:ed|s)?\s+(?i:themselves|itself)`)
+
+	// ownedFeatureRe: a possessive subject whose feature does something
+	// structural ("Hefe's wooden planter boxes lined the sidewalk").
+	ownedFeatureRe = regexp.MustCompile(`^\s*(\p{Lu}[\pL'’-]*['’]s)\s+((?:[\pL-]+\s+){0,4}?[\pL-]+)\s+(?i:lined|flanked|framed|hung|stood|sat|ran|rose|glowed|faced|guarded|covered|filled|marked|crowded|stretched|leaned|spilled|lit)\b`)
+
+	// featureTailRe: a building-feature noun phrase behind a spatial
+	// preposition ("behind a faded clapboard storefront").
+	featureTailRe = regexp.MustCompile(`(?i)\b(?:in\s+front\s+of|behind|beneath|above|below|under)\s+(?:a|an|the)\s+([^.;]{3,70}?(?:facade|storefront|awning|entrance|doorway|marquee|signage|sign))\b`)
+
 	// classCutRe ends the class segment of a copular complement before any
-	// modifier clause ("an Irish pub | with a late-night kitchen").
-	classCutRe = regexp.MustCompile(`[,;]|\s(?i:with|at|in|on|near|for|of|from|by|over|behind|beside|above|below|along|across|beyond|toward|towards|that|which|where)\s`)
+	// modifier clause ("an Irish pub | with a late-night kitchen") or
+	// reduced relative ("bar concepts | focused on loud music").
+	classCutRe = regexp.MustCompile(`[,;]|\s(?i:with|at|in|on|near|for|of|from|by|over|behind|beside|above|below|along|across|beyond|toward|towards|that|which|where|focused|known|famous|devoted|dedicated|built|centered|aimed)\s`)
 
 	// placeNounExactRe: one word that is a place noun; placeNounWordRe finds
 	// them inside a segment.
@@ -92,20 +107,42 @@ func entityFacts(ctx *chapterContext, locFacts []types.Fact) []types.Fact {
 		}
 		focusScene, focusBlock = ctx.scene[i], sent.Block
 		if sent.Kind != "narration" {
+			if focus != "" {
+				facts = append(facts, selfNameFacts(ctx, i, focus)...)
+			}
 			continue
 		}
 		if focus != "" {
 			facts = append(facts, copularFacts(ctx, i, focus)...)
 			facts = append(facts, aliasFacts(ctx, i, focus)...)
+			facts = append(facts, ownedFeatureFacts(ctx, i, focus)...)
 		}
 		facts = append(facts, predicationDetails(ctx, i, properAt[i])...)
 		if name := properSubject(ctx, i); name != "" {
-			focus = name
+			// A short variant keeps the established name ("Hefe's" stays
+			// "El Hefe"); a new entity takes over.
+			if focus == "" || !sameEntity(name, focus) {
+				focus = name
+			}
 		} else if n := len(properAt[i]); n > 0 {
 			focus = properAt[i][n-1].Object
 		}
 	}
 	return facts
+}
+
+// sameEntity reports whether a short name is a variant of a canonical one:
+// the same name, or its last token, with possessives ignored.
+func sameEntity(variant, canonical string) bool {
+	strip := func(name string) string {
+		return strings.ToLower(strings.TrimSuffix(strings.TrimSuffix(name, "’s"), "'s"))
+	}
+	base, canon := strip(variant), strip(canonical)
+	if base == canon {
+		return true
+	}
+	tokens := strings.Fields(canon)
+	return len(tokens) > 1 && tokens[len(tokens)-1] == base
 }
 
 // properSubject returns the focus candidate a sentence opens with: a proper
@@ -129,18 +166,7 @@ func properSubject(ctx *chapterContext, sentIdx int) string {
 			return "" // a roster character is never an "It" antecedent
 		}
 	}
-	// A leading article, a possessive, or an internal capital refutes the
-	// person reading structurally ("The Gilded Fern", "Vinnie's", "RocBar");
-	// NER judges names by shape and misreads business names as people.
-	article := len(tokens) >= 2 && (tokens[0] == "The" || tokens[0] == "A" || tokens[0] == "An")
-	internal := false
-	for _, token := range tokens {
-		if hasInternalCapital(token) {
-			internal = true
-			break
-		}
-	}
-	shielded := article || possessiveSpan(phrase) || internal
+	shielded := structuralPlaceShield(phrase)
 	person, nonPerson := ctx.nerClassification(sent.Start+match[2], sent.Start+match[3])
 	if person && !shielded {
 		return ""
@@ -151,13 +177,54 @@ func properSubject(ctx *chapterContext, sentIdx int) string {
 	return phrase
 }
 
-func hasInternalCapital(word string) bool {
-	first := true
-	for _, r := range word {
-		if !first && unicode.IsUpper(r) {
+// structuralPlaceShield reports whether a name's shape refutes a person
+// reading: a leading article ("The Gilded Fern"), a possessive ("Vinnie's",
+// "JoJo's Shake Bar"), or brand-style camel case ("RocBar"). NER judges
+// names by shape and misreads business names as people; these shapes are the
+// counter-evidence.
+func structuralPlaceShield(phrase string) bool {
+	tokens := strings.Fields(phrase)
+	if len(tokens) == 0 {
+		return false
+	}
+	if len(tokens) >= 2 && leadingArticles[tokens[0]] {
+		return true
+	}
+	if strings.Contains(phrase, "'s") || strings.Contains(phrase, "’s") {
+		return true
+	}
+	for _, token := range tokens {
+		if brandCapital(token) {
 			return true
 		}
-		first = false
+	}
+	return false
+}
+
+// leadingArticles start business names, not person names; foreign articles
+// included ("El Hefe", "La Perla").
+var leadingArticles = map[string]bool{
+	"The": true, "A": true, "An": true,
+	"El": true, "La": true, "Los": true, "Las": true,
+	"Le": true, "Les": true, "Il": true, "Der": true, "Die": true, "Das": true,
+}
+
+// brandCapital reports camel case that surnames do not use: an uppercase
+// rune directly after a lowercase one, ignoring patronymic prefixes
+// (McAllister and DiMaggio are people; RocBar is not a person).
+func brandCapital(word string) bool {
+	for _, prefix := range []string{"Mc", "Mac", "Fitz", "Di", "De", "Da", "La", "Le", "Lo", "Van", "Von", "St"} {
+		if strings.HasPrefix(word, prefix) {
+			word = word[len(prefix):]
+			break
+		}
+	}
+	prevLower := false
+	for _, r := range word {
+		if prevLower && unicode.IsUpper(r) {
+			return true
+		}
+		prevLower = unicode.IsLower(r)
 	}
 	return false
 }
@@ -172,6 +239,10 @@ func copularFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
 	}
 	base := match[1]
 	complement := sent.Text[base:]
+	if hedge := oneOfRe.FindStringIndex(complement); hedge != nil {
+		base += hedge[1]
+		complement = complement[hedge[1]:]
+	}
 	classSeg := complement
 	if cut := classCutRe.FindStringIndex(complement); cut != nil {
 		classSeg = complement[:cut[0]]
@@ -183,11 +254,11 @@ func copularFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
 	words := strings.Fields(classSeg)
 	class := ""
 	if n := len(words); n > 0 {
-		last := strings.ToLower(words[n-1])
+		last := singular(strings.ToLower(words[n-1]))
 		if placeNounExactRe.MatchString(last) {
 			class = last
-		} else if classHeadAllow[last] && n >= 2 && placeNounExactRe.MatchString(strings.ToLower(words[n-2])) {
-			class = strings.ToLower(words[n-2])
+		} else if classHeadAllow[last] && n >= 2 && placeNounExactRe.MatchString(singular(strings.ToLower(words[n-2]))) {
+			class = singular(strings.ToLower(words[n-2]))
 		}
 	}
 	if class == "" {
@@ -198,6 +269,52 @@ func copularFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
 	for _, seg := range splitSegments(complement, base, false) {
 		facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
 			[]string{focus}, seg.text, "", "anaphora:copular", .6))
+	}
+	return facts
+}
+
+// singular strips a plain plural so "concepts" matches "concept".
+func singular(word string) string {
+	if strings.HasSuffix(word, "s") && !strings.HasSuffix(word, "ss") {
+		return strings.TrimSuffix(word, "s")
+	}
+	return word
+}
+
+// selfNameFacts resolves a quoted self-given name against the focus
+// ("“Oxhouse Cantina,” they called themselves").
+func selfNameFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
+	sent := ctx.sents[sentIdx]
+	if len(ctx.mentions[sentIdx]) > 0 {
+		return nil
+	}
+	match := selfNameRe.FindStringSubmatchIndex(sent.Text)
+	if match == nil {
+		return nil
+	}
+	name := sent.Text[match[2]:match[3]]
+	return []types.Fact{ctx.fact("entity.alias", sentIdx, sent.Start+match[2], sent.Start+match[3],
+		[]string{focus}, name, "self-styled", "anaphora:pronoun", .65)}
+}
+
+// ownedFeatureFacts turns a possessive subject's structural feature and any
+// spatial feature phrase into descriptors of the focus entity.
+func ownedFeatureFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
+	sent := ctx.sents[sentIdx]
+	match := ownedFeatureRe.FindStringSubmatchIndex(sent.Text)
+	if match == nil || !sameEntity(sent.Text[match[2]:match[3]], focus) {
+		return nil
+	}
+	var facts []types.Fact
+	if seg, ok := cleanSegment(sent.Text[match[4]:match[5]], match[4]); ok {
+		facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
+			[]string{focus}, seg.text, "", "pattern:possessive-subject", .6))
+	}
+	if tail := featureTailRe.FindStringSubmatchIndex(sent.Text); tail != nil {
+		if seg, ok := cleanSegment(sent.Text[tail[2]:tail[3]], tail[2]); ok {
+			facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
+				[]string{focus}, seg.text, "", "pattern:possessive-subject", .6))
+		}
 	}
 	return facts
 }
@@ -290,8 +407,8 @@ func cleanSegment(raw string, start int) (segment, bool) {
 		text = text[cutLen:]
 	}
 	words := strings.Fields(text)
-	if len(words) == 0 || len(words) > 10 {
-		return segment{}, false
+	if len(words) < 2 || len(words) > 10 {
+		return segment{}, false // one word is noise, eleven is a clause
 	}
 	if segmentBadLead[strings.ToLower(words[0])] {
 		return segment{}, false

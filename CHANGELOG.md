@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02777] - 2026-10-28
+
+### Changed
+- Businesses described as sitting dark or standing beside something now count as places during entity detection.
+
 ## [1.0.02776] - 2026-10-28
 
 ### Changed
