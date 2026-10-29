@@ -2,6 +2,14 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02781] - 2026-10-29
+
+### Added
+- Misspelling a character or place name now suggests the codex spelling in the right-click menu, ranked first.
+
+### Fixed
+- Codex names no longer stay flagged as misspellings after an analysis until the chapter is switched.
+
 ## [1.0.02780] - 2026-10-29
 
 ### Changed

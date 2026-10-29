@@ -23,6 +23,7 @@ type Engine struct {
 	language       string
 	customWords    map[string]struct{}
 	projectWords   map[string]struct{}
+	projectNames   []string // display-cased codex roots, offered as suggestions
 	bundledWords   map[string]struct{}
 	dict           *speller.Dictionary
 	loading        bool
@@ -115,13 +116,15 @@ func (e *Engine) Configure(settings types.AppSettings) {
 // names and aliases, which should pass the spell check but never enter the
 // writer's personal dictionary.
 func (e *Engine) SetProjectWords(names []string) {
-	words := map[string]struct{}{}
-	for _, root := range speller.NormalizeWordList(names, true) {
+	roots := speller.NormalizeWordList(names, true)
+	words := make(map[string]struct{}, len(roots))
+	for _, root := range roots {
 		words[strings.ToLower(root)] = struct{}{}
 	}
 	e.mu.Lock()
 	changed := !sameWordSet(e.projectWords, words)
 	e.projectWords = words
+	e.projectNames = roots
 	e.mu.Unlock()
 	if changed {
 		e.bump()
@@ -187,6 +190,11 @@ func (e *Engine) wordConfigLocked() *speller.WordConfig {
 // LintBlocks lints each submitted block and returns issues with UTF-16
 // offsets into the block text as it was sent.
 func (e *Engine) LintBlocks(req types.LintRequest) types.LintResponse {
+	// The epoch is read before the config: a bump that lands mid-request then
+	// makes this response look stale, and the client re-lints. Read after, the
+	// response could carry results from the old config under the new epoch,
+	// and the client would cache them as current.
+	epoch := e.epoch.Load()
 	e.mu.RLock()
 	grammar, style, spell := e.grammarEnabled, e.styleEnabled, e.spellEnabled
 	dict := e.dict
@@ -210,7 +218,7 @@ func (e *Engine) LintBlocks(req types.LintRequest) types.LintResponse {
 		results = append(results, blockResult(block, issues))
 	}
 	return types.LintResponse{
-		Epoch:      e.epoch.Load(),
+		Epoch:      epoch,
 		SpellReady: dict != nil,
 		Results:    results,
 	}
@@ -225,6 +233,7 @@ func (e *Engine) SpellSuggest(word string, limit int) []string {
 	e.mu.RLock()
 	dict := e.dict
 	cfg := e.wordConfigLocked()
+	names := e.projectNames
 	e.mu.RUnlock()
 	if dict == nil {
 		return []string{}
@@ -238,7 +247,26 @@ func (e *Engine) SpellSuggest(word string, limit int) []string {
 	}
 	e.suggestMu.Unlock()
 
-	suggestions := dict.Suggest(word, cfg, limit)
+	// Codex names rank ahead of dictionary words: a near-miss of an invented
+	// name is far likelier to mean the name than any real word near it.
+	suggestions := speller.NearWords(word, names, limit)
+	seen := make(map[string]struct{}, len(suggestions))
+	for _, suggestion := range suggestions {
+		seen[strings.ToLower(suggestion)] = struct{}{}
+	}
+	for _, suggestion := range dict.Suggest(word, cfg, limit) {
+		if len(suggestions) >= limit {
+			break
+		}
+		if _, dup := seen[strings.ToLower(suggestion)]; dup {
+			continue
+		}
+		seen[strings.ToLower(suggestion)] = struct{}{}
+		suggestions = append(suggestions, suggestion)
+	}
+	if suggestions == nil {
+		suggestions = []string{}
+	}
 
 	e.suggestMu.Lock()
 	if len(e.suggestCache) >= 256 {

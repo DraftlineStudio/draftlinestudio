@@ -646,3 +646,87 @@ func TestSpellingInLintBlocks(t *testing.T) {
 func utf16SpanStart(_ string, offset int) int {
 	return offset
 }
+
+func TestCodexSuggestions(t *testing.T) {
+	engine := NewEngine()
+	loaded := make(chan int64, 4)
+	engine.SetNotify(func(epoch int64) { loaded <- epoch })
+	engine.Configure(types.AppSettings{
+		GrammarCheckEnabled: true, StyleCheckEnabled: true,
+		SpellCheckEnabled: true, SpellLanguage: "en_US",
+	})
+	req := types.LintRequest{Blocks: []types.LintBlock{{ID: "b", Text: "ok"}}}
+	for i := 0; i < 4; i++ {
+		if engine.LintBlocks(req).SpellReady {
+			break
+		}
+		<-loaded
+	}
+	engine.SetProjectWords([]string{"Glorpashlorp", "Nelwin Brindle"})
+
+	// A near-miss of a codex name suggests the name, ranked first.
+	suggestions := engine.SpellSuggest("Gorpshlorp", 5)
+	if len(suggestions) == 0 || suggestions[0] != "Glorpashlorp" {
+		t.Errorf("SpellSuggest(Gorpshlorp) = %v, want Glorpashlorp first", suggestions)
+	}
+
+	// Codex matches rank ahead of dictionary words that are just as close.
+	suggestions = engine.SpellSuggest("Nelwyn", 5)
+	if len(suggestions) == 0 || suggestions[0] != "Nelwin" {
+		t.Errorf("SpellSuggest(Nelwyn) = %v, want Nelwin first", suggestions)
+	}
+
+	// Dictionary suggestions still fill the rest of the list, deduplicated.
+	suggestions = engine.SpellSuggest("recieve", 5)
+	found := false
+	for _, suggestion := range suggestions {
+		if suggestion == "receive" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("SpellSuggest(recieve) = %v, want receive", suggestions)
+	}
+}
+
+// A response must never carry an epoch newer than the configuration it was
+// computed against: the client would cache stale results as current, leaving
+// codex names flagged until the next invalidation. Regression test for the
+// book-open race between the mount lint and the first project-words push.
+func TestLintBlocksEpochNeverNewerThanConfig(t *testing.T) {
+	engine := NewEngine()
+	on := types.AppSettings{GrammarCheckEnabled: true, StyleCheckEnabled: true}
+	off := types.AppSettings{GrammarCheckEnabled: false, StyleCheckEnabled: true}
+	engine.Configure(on)
+	req := types.LintRequest{Blocks: []types.LintBlock{{ID: "b", Text: "i was late."}}}
+	if resp := engine.LintBlocks(req); len(resp.Results[0].Issues) == 0 {
+		t.Fatal("test sentence carries no grammar issue while grammar is on")
+	}
+
+	type sample struct {
+		epoch   int64
+		flagged bool
+	}
+	done := make(chan []sample)
+	go func() {
+		samples := make([]sample, 0, 2000)
+		for i := 0; i < 2000; i++ {
+			resp := engine.LintBlocks(req)
+			flagged := false
+			for _, is := range resp.Results[0].Issues {
+				if is.Kind != "style" {
+					flagged = true
+				}
+			}
+			samples = append(samples, sample{resp.Epoch, flagged})
+		}
+		done <- samples
+	}()
+	engine.Configure(off)
+	offEpoch := engine.Epoch()
+	for _, s := range <-done {
+		if s.epoch >= offEpoch && s.flagged {
+			t.Fatalf("response stamped epoch %d (grammar turned off at %d) still carries grammar issues", s.epoch, offEpoch)
+		}
+	}
+}

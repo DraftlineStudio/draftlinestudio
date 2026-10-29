@@ -216,6 +216,72 @@ func (d *Dictionary) IndexedSuggestions(word string, limit int) []string {
 	return suggestions
 }
 
+// NearWords ranks the candidate words that sit within suggestion distance of
+// the typed word, keeping each candidate's own casing: codex names are proper
+// nouns whose canonical spelling is the suggestion.
+func NearWords(word string, candidates []string, limit int) []string {
+	normalized := []rune(strings.ToLower(CleanWord(word)))
+	if len(normalized) < 2 || limit <= 0 {
+		return nil
+	}
+	maxDistance := 2
+	if len(normalized) <= 4 {
+		maxDistance = 1
+	}
+	type nearCandidate struct {
+		suggestionCandidate
+		display string
+	}
+	var candidatesRanked []nearCandidate
+	seen := map[string]struct{}{}
+	for _, candidate := range candidates {
+		lower := strings.ToLower(candidate)
+		if _, dup := seen[lower]; dup || lower == string(normalized) {
+			continue
+		}
+		candidateRunes := []rune(lower)
+		distance := boundedDamerauLevenshtein(normalized, candidateRunes, maxDistance)
+		if distance > maxDistance {
+			continue
+		}
+		seen[lower] = struct{}{}
+		delta := len(normalized) - len(candidateRunes)
+		if delta < 0 {
+			delta = -delta
+		}
+		candidatesRanked = append(candidatesRanked, nearCandidate{
+			suggestionCandidate: suggestionCandidate{
+				word:        lower,
+				distance:    distance,
+				prefix:      commonPrefixLength(normalized, candidateRunes),
+				lengthDelta: delta,
+			},
+			display: candidate,
+		})
+	}
+	sort.Slice(candidatesRanked, func(left, right int) bool {
+		a, b := candidatesRanked[left], candidatesRanked[right]
+		if a.distance != b.distance {
+			return a.distance < b.distance
+		}
+		if a.prefix != b.prefix {
+			return a.prefix > b.prefix
+		}
+		if a.lengthDelta != b.lengthDelta {
+			return a.lengthDelta < b.lengthDelta
+		}
+		return a.word < b.word
+	})
+	if len(candidatesRanked) > limit {
+		candidatesRanked = candidatesRanked[:limit]
+	}
+	suggestions := make([]string, len(candidatesRanked))
+	for i, candidate := range candidatesRanked {
+		suggestions[i] = candidate.display
+	}
+	return suggestions
+}
+
 // Suggest merges the immediate fixes with the indexed search, deduplicated
 // and case-matched to the typed word, the accepted casing first.
 func (d *Dictionary) Suggest(word string, cfg *WordConfig, limit int) []string {

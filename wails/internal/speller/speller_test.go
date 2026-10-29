@@ -298,6 +298,36 @@ func TestSuggestionIndex(t *testing.T) {
 	})
 }
 
+func TestNearWords(t *testing.T) {
+	codex := []string{"Glorpashlorp", "Nelwin", "Brindlemere"}
+
+	got := NearWords("Gorpshlorp", codex, 5)
+	if len(got) != 1 || got[0] != "Glorpashlorp" {
+		t.Errorf("NearWords(Gorpshlorp) = %v, want [Glorpashlorp]", got)
+	}
+
+	// The canonical casing is the suggestion, whatever the typo's casing.
+	got = NearWords("nelwyn", codex, 5)
+	if len(got) != 1 || got[0] != "Nelwin" {
+		t.Errorf("NearWords(nelwyn) = %v, want [Nelwin]", got)
+	}
+
+	// The correctly spelled name is not its own suggestion.
+	if got = NearWords("Glorpashlorp", codex, 5); len(got) != 0 {
+		t.Errorf("NearWords(exact match) = %v, want none", got)
+	}
+
+	// Short words keep the tighter distance bound of the indexed search.
+	if got = NearWords("Nlwn", codex, 5); len(got) != 0 {
+		t.Errorf("NearWords(Nlwn) = %v, want none at distance 2 from a short word", got)
+	}
+
+	// Far-off words stay out entirely.
+	if got = NearWords("Harbor", codex, 5); len(got) != 0 {
+		t.Errorf("NearWords(Harbor) = %v, want none", got)
+	}
+}
+
 func BenchmarkLoadDictionary(b *testing.B) {
 	for b.Loop() {
 		if _, err := Load("en_US"); err != nil {
