@@ -17,6 +17,20 @@ import (
 // theirs, not the narrator's).
 
 func locationFacts(ctx *chapterContext) []types.Fact {
+	facts, seen := primaryLocationFacts(ctx)
+	// Entity pass: the focus thread binds copular pronouns, descriptors, and
+	// former names to the places the primary pass proved.
+	facts = append(facts, entityFacts(ctx, facts)...)
+	// Canon pass: a proper place proven anywhere in the chapter, or supplied
+	// by the caller as book-level canon, resolves its other occurrences
+	// deterministically. "RocBar came next" proves nothing alone, but once
+	// "into RocBar" has proven RocBar a place, the mention is a reference to
+	// that place.
+	facts = append(facts, canonFacts(ctx, canonPlaces(ctx, facts), seen)...)
+	return facts
+}
+
+func primaryLocationFacts(ctx *chapterContext) ([]types.Fact, map[string]bool) {
 	var facts []types.Fact
 	seen := map[string]bool{} // scene\x00place → already surfaced
 	scene := 0
@@ -63,6 +77,7 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 		// ("Quill's workshop" beats "Quill's").
 		properMatches := properPlaceRe.FindAllStringSubmatchIndex(sent.Text, -1)
 		properMatches = append(properMatches, motionToRe.FindAllStringSubmatchIndex(sent.Text, -1)...)
+		properMatches = append(properMatches, ofPlaceRe.FindAllStringSubmatchIndex(sent.Text, -1)...)
 		for _, match := range properMatches {
 			if overlapsAny(claimed, match[2], match[3]) {
 				continue
@@ -99,13 +114,7 @@ func locationFacts(ctx *chapterContext) []types.Fact {
 			}
 		}
 	}
-	// Canon pass: a proper place proven anywhere in the chapter, or supplied
-	// by the caller as book-level canon, resolves its other occurrences
-	// deterministically. "RocBar came next" proves nothing alone, but once
-	// "into RocBar" has proven RocBar a place, the mention is a reference to
-	// that place.
-	facts = append(facts, canonFacts(ctx, canonPlaces(ctx, facts), seen)...)
-	return facts
+	return facts, seen
 }
 
 // canonPlaces collects the names the canon pass may resolve: objects of
@@ -131,7 +140,14 @@ func canonPlaces(ctx *chapterContext, facts []types.Fact) []string {
 		names = append(names, name)
 	}
 	for _, fact := range facts {
-		if fact.Qualifier != "proper" {
+		if fact.Type == "entity.kind" {
+			// A copular-proven place class canonizes its entity.
+			for _, name := range fact.SubjectNames {
+				add(name)
+			}
+			continue
+		}
+		if fact.Type != "setting.location" || fact.Qualifier != "proper" {
 			continue
 		}
 		add(fact.Object)

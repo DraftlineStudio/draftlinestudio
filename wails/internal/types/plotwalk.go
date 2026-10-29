@@ -15,8 +15,9 @@ type Fact struct {
 
 	// Type names the fact family: "scene.break", "presence.enter",
 	// "presence.mention", "presence.exit", "setting.location", "speech.line",
-	// "speech.unattributed", "name.form", "time.clock", "time.relative",
-	// "time.daypart", "attr.claim", "dialect.marker", or "knowledge.<state>".
+	// "speech.unattributed", "name.form", "entity.kind", "entity.detail",
+	// "entity.alias", "time.clock", "time.relative", "time.daypart",
+	// "attr.claim", "dialect.marker", or "knowledge.<state>".
 	Type string `json:"type"`
 
 	ChapterIndex   int    `json:"chapter_index"`

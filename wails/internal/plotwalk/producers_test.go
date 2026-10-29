@@ -248,6 +248,76 @@ func TestLocationKnownPlacesResolveReferences(t *testing.T) {
 	}
 }
 
+func TestEntityKindFromCopularAnaphora(t *testing.T) {
+	text := "The Gilded Fern came next on the walk. It was a cramped tavern with sawdust floors."
+	facts := extract(t, text)
+	kinds := factsOfType(facts, "entity.kind")
+	if len(kinds) != 1 || firstSubject(kinds[0]) != "The Gilded Fern" || kinds[0].Object != "tavern" {
+		t.Fatalf("copular kind: %+v", kinds)
+	}
+	details := map[string]bool{}
+	for _, fact := range factsOfType(facts, "entity.detail") {
+		details[fact.Object] = true
+	}
+	if !details["cramped tavern"] || !details["sawdust floors"] {
+		t.Fatalf("copular details: %+v", factsOfType(facts, "entity.detail"))
+	}
+	refs := factsOfType(facts, "setting.location")
+	if len(refs) != 1 || refs[0].Qualifier != "reference" || refs[0].Object != "The Gilded Fern" {
+		t.Fatalf("kind did not canonize the entity: %+v", refs)
+	}
+}
+
+func TestEntityKindAbstractComplementStaysSilent(t *testing.T) {
+	text := "The Gilded Fern came next. It was a mistake to go inside. It was a long car ride home."
+	facts := extract(t, text)
+	if kinds := factsOfType(facts, "entity.kind"); len(kinds) != 0 {
+		t.Fatalf("abstract complements produced kinds: %+v", kinds)
+	}
+}
+
+func TestEntityKindNeedsFocus(t *testing.T) {
+	text := "It was a grim tavern with peeling paint."
+	facts := extract(t, text)
+	if kinds := factsOfType(facts, "entity.kind"); len(kinds) != 0 {
+		t.Fatalf("a copular with no focus produced a kind: %+v", kinds)
+	}
+}
+
+func TestEntityDetailFromPredication(t *testing.T) {
+	text := "Marlowe's sat just off the square in an old timber building, blue awning over the door."
+	details := map[string]string{}
+	for _, fact := range factsOfType(extract(t, text), "entity.detail") {
+		details[fact.Object] = firstSubject(fact)
+	}
+	if details["old timber building"] != "Marlowe's" || details["blue awning over the door"] != "Marlowe's" {
+		t.Fatalf("predication details: %+v", details)
+	}
+}
+
+func TestEntityAliasFormerName(t *testing.T) {
+	text := "The Gilded Fern came next. It was a loud tavern. They used to be called the Brass Kettle before the fire."
+	aliases := factsOfType(extract(t, text), "entity.alias")
+	if len(aliases) != 1 || aliases[0].Object != "Brass Kettle" || firstSubject(aliases[0]) != "The Gilded Fern" {
+		t.Fatalf("former name: %+v", aliases)
+	}
+}
+
+func TestEntityFocusClearsAtParagraph(t *testing.T) {
+	text := "The Gilded Fern came next on the walk.\n\nIt was a cramped tavern with sawdust floors."
+	if kinds := factsOfType(extract(t, text), "entity.kind"); len(kinds) != 0 {
+		t.Fatalf("focus crossed a paragraph: %+v", kinds)
+	}
+}
+
+func TestLocationOfPhrase(t *testing.T) {
+	text := "Mara waited on the corner of Ashwick until the lamps came on."
+	facts := factsOfType(extract(t, text), "setting.location")
+	if len(facts) != 1 || facts[0].Object != "Ashwick" {
+		t.Fatalf("of-phrase place: %+v", facts)
+	}
+}
+
 func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
 	text := "Mara sat in the dark, at a loss, in the morning light."
 	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {

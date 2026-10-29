@@ -1,0 +1,310 @@
+package plotwalk
+
+import (
+	"regexp"
+	"strings"
+	"unicode"
+
+	"draftline/internal/types"
+)
+
+// The entity producer: the focus thread and what it licenses. A paragraph
+// introduces a place, and the sentences after it describe it through
+// pronouns; "It" never refers to a person, so while exactly one non-person
+// proper noun holds the paragraph's focus, a copular "It was a nightclub"
+// binds to it deterministically. The binding yields the entity's kind (which
+// canonizes it for the reference pass), its atomic descriptors, and former
+// names.
+
+var (
+	// properSubjectRe: a sentence that opens with a capitalized run followed
+	// by a lowercase word — a candidate focus entity doing something.
+	properSubjectRe = regexp.MustCompile(`^\s*(\p{Lu}[\pL\d'’-]*(?:\s+[\p{Lu}\d][\pL\d'’-]*){0,3})\s+\p{Ll}`)
+
+	// copularRe: a neuter pronoun being something — the anaphoric claim the
+	// focus thread resolves.
+	copularRe = regexp.MustCompile(`^\s*(?:It|This|That)\s+(?i:was|is|had\s+been|became|remained|would\s+become)\s+(?:(?i:a|an|the)\s+)?`)
+
+	// classCutRe ends the class segment of a copular complement before any
+	// modifier clause ("an Irish pub | with a late-night kitchen").
+	classCutRe = regexp.MustCompile(`[,;]|\s(?i:with|at|in|on|near|for|of|from|by|over|behind|beside|above|below|along|across|beyond|toward|towards|that|which|where)\s`)
+
+	// placeNounExactRe: one word that is a place noun; placeNounWordRe finds
+	// them inside a segment.
+	placeNounExactRe = regexp.MustCompile(`(?i)^` + placeNouns + `$`)
+	placeNounWordRe  = regexp.MustCompile(`(?i)\b` + placeNouns + `\b`)
+
+	// formerNameRe: an explicit earlier name for the focus entity.
+	formerNameRe = regexp.MustCompile(`\b(?i:used\s+to\s+be\s+called|formerly\s+called|once\s+called|formerly\s+known\s+as|previously\s+known\s+as|rebranded\s+from|renamed\s+from)\s+(?:(?i:the)\s+)?(\p{Lu}[\pL\d'’-]*(?:\s+[\p{Lu}\d][\pL\d'’-]*){0,3})`)
+
+	segmentSplitRe   = regexp.MustCompile(`[,;]|\s(?i:and|with)\s`)
+	segmentSplitInRe = regexp.MustCompile(`[,;]|\s(?i:and|with|in)\s`)
+)
+
+// classHeadAllow are head nouns a place class may hide behind ("a nightclub
+// concept"); any other head means the place noun is a modifier ("a car
+// ride") and proves nothing.
+var classHeadAllow = map[string]bool{
+	"concept": true, "place": true, "spot": true, "joint": true, "venue": true,
+	"establishment": true, "operation": true, "fixture": true, "institution": true,
+}
+
+// subjectStop are capitalized sentence openers that are never focus entities.
+var subjectStop = map[string]bool{
+	"the": true, "a": true, "an": true, "it": true, "he": true, "she": true,
+	"they": true, "we": true, "i": true, "you": true, "this": true, "that": true,
+	"there": true, "then": true, "when": true, "but": true, "and": true,
+	"if": true, "no": true, "not": true, "now": true, "once": true,
+	"still": true, "after": true, "before": true, "from": true, "in": true,
+	"on": true, "at": true, "by": true, "for": true, "with": true,
+	"his": true, "her": true, "their": true, "its": true, "my": true,
+	"our": true, "your": true, "nobody": true, "someone": true, "everyone": true,
+}
+
+// segmentLeadDrop are words stripped from a descriptor's front.
+var segmentLeadDrop = map[string]bool{"a": true, "an": true, "the": true, "just": true, "still": true, "all": true, "even": true}
+
+// segmentBadLead starts a clause or a positional phrase, not a descriptor.
+var segmentBadLead = map[string]bool{
+	"it": true, "he": true, "she": true, "they": true, "there": true,
+	"that": true, "this": true, "was": true, "is": true, "were": true,
+	"had": true, "has": true, "have": true, "and": true, "but": true,
+	"or": true, "of": true, "off": true, "at": true, "on": true, "in": true,
+	"into": true, "with": true, "to": true, "for": true, "from": true,
+	"by": true, "near": true, "behind": true, "beside": true, "above": true,
+	"below": true, "over": true, "under": true, "toward": true,
+	"towards": true, "across": true, "along": true, "beyond": true,
+	"out": true, "up": true, "down": true,
+}
+
+func entityFacts(ctx *chapterContext, locFacts []types.Fact) []types.Fact {
+	properAt := map[int][]types.Fact{}
+	for _, fact := range locFacts {
+		if fact.Type == "setting.location" && fact.Qualifier == "proper" {
+			properAt[fact.SentenceIndex] = append(properAt[fact.SentenceIndex], fact)
+		}
+	}
+	var facts []types.Fact
+	focus, focusScene, focusBlock := "", -1, -1
+	for i, sent := range ctx.sents {
+		if ctx.scene[i] != focusScene || sent.Block != focusBlock {
+			focus = ""
+		}
+		focusScene, focusBlock = ctx.scene[i], sent.Block
+		if sent.Kind != "narration" {
+			continue
+		}
+		if focus != "" {
+			facts = append(facts, copularFacts(ctx, i, focus)...)
+			facts = append(facts, aliasFacts(ctx, i, focus)...)
+		}
+		facts = append(facts, predicationDetails(ctx, i, properAt[i])...)
+		if name := properSubject(ctx, i); name != "" {
+			focus = name
+		} else if n := len(properAt[i]); n > 0 {
+			focus = properAt[i][n-1].Object
+		}
+	}
+	return facts
+}
+
+// properSubject returns the focus candidate a sentence opens with: a proper
+// noun that is not a roster character and that NER does not read as a person.
+func properSubject(ctx *chapterContext, sentIdx int) string {
+	sent := ctx.sents[sentIdx]
+	match := properSubjectRe.FindStringSubmatchIndex(sent.Text)
+	if match == nil {
+		return ""
+	}
+	phrase := sent.Text[match[2]:match[3]]
+	tokens := strings.Fields(phrase)
+	if len(tokens) == 1 && subjectStop[strings.ToLower(strings.TrimRight(tokens[0], "'’s"))] {
+		return ""
+	}
+	if isHonorificWord(strings.ToLower(strings.TrimSuffix(tokens[0], "."))) {
+		return ""
+	}
+	for _, mention := range ctx.mentions[sentIdx] {
+		if mention.Start == match[2] {
+			return "" // a roster character is never an "It" antecedent
+		}
+	}
+	// A leading article, a possessive, or an internal capital refutes the
+	// person reading structurally ("The Gilded Fern", "Vinnie's", "RocBar");
+	// NER judges names by shape and misreads business names as people.
+	article := len(tokens) >= 2 && (tokens[0] == "The" || tokens[0] == "A" || tokens[0] == "An")
+	internal := false
+	for _, token := range tokens {
+		if hasInternalCapital(token) {
+			internal = true
+			break
+		}
+	}
+	shielded := article || possessiveSpan(phrase) || internal
+	person, nonPerson := ctx.nerClassification(sent.Start+match[2], sent.Start+match[3])
+	if person && !shielded {
+		return ""
+	}
+	if len(tokens) == 1 && !shielded && !nonPerson {
+		return "" // a lone sentence-initial capital proves nothing by itself
+	}
+	return phrase
+}
+
+func hasInternalCapital(word string) bool {
+	first := true
+	for _, r := range word {
+		if !first && unicode.IsUpper(r) {
+			return true
+		}
+		first = false
+	}
+	return false
+}
+
+// copularFacts resolves "It was a <class> ..." against the focus: the class
+// (when its head is a place noun) and the descriptor segments.
+func copularFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
+	sent := ctx.sents[sentIdx]
+	match := copularRe.FindStringIndex(sent.Text)
+	if match == nil {
+		return nil
+	}
+	base := match[1]
+	complement := sent.Text[base:]
+	classSeg := complement
+	if cut := classCutRe.FindStringIndex(complement); cut != nil {
+		classSeg = complement[:cut[0]]
+	}
+	classSeg = strings.TrimRight(classSeg, " .,;:!?'\"’”")
+	if len(placeNounWordRe.FindAllString(classSeg, -1)) != 1 {
+		return nil // two place nouns ("a long car ride home") leave the head ambiguous
+	}
+	words := strings.Fields(classSeg)
+	class := ""
+	if n := len(words); n > 0 {
+		last := strings.ToLower(words[n-1])
+		if placeNounExactRe.MatchString(last) {
+			class = last
+		} else if classHeadAllow[last] && n >= 2 && placeNounExactRe.MatchString(strings.ToLower(words[n-2])) {
+			class = strings.ToLower(words[n-2])
+		}
+	}
+	if class == "" {
+		return nil // an abstract complement ("It was a mistake") binds nothing
+	}
+	facts := []types.Fact{ctx.fact("entity.kind", sentIdx, sent.Start+base, sent.Start+base+len(classSeg),
+		[]string{focus}, class, "copular", "anaphora:copular", .7)}
+	for _, seg := range splitSegments(complement, base, false) {
+		facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
+			[]string{focus}, seg.text, "", "anaphora:copular", .6))
+	}
+	return facts
+}
+
+// aliasFacts resolves an explicit former name against the focus. A sentence
+// with roster characters in it keeps its "they" for the characters.
+func aliasFacts(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
+	sent := ctx.sents[sentIdx]
+	if len(ctx.mentions[sentIdx]) > 0 {
+		return nil
+	}
+	match := formerNameRe.FindStringSubmatchIndex(sent.Text)
+	if match == nil {
+		return nil
+	}
+	name := sent.Text[match[2]:match[3]]
+	return []types.Fact{ctx.fact("entity.alias", sentIdx, sent.Start+match[2], sent.Start+match[3],
+		[]string{focus}, name, "former-name", "anaphora:pronoun", .65)}
+}
+
+// predicationDetails turns the trailing clauses of a place predication
+// sentence into descriptors of the predicated place.
+func predicationDetails(ctx *chapterContext, sentIdx int, proper []types.Fact) []types.Fact {
+	if len(proper) == 0 {
+		return nil
+	}
+	sent := ctx.sents[sentIdx]
+	match := placePredicationRe.FindStringSubmatchIndex(sent.Text)
+	if match == nil {
+		return nil
+	}
+	subject := ""
+	for _, fact := range proper {
+		if fact.StartOffset == sent.Start+match[2] {
+			subject = fact.Object
+			break
+		}
+	}
+	if subject == "" {
+		return nil
+	}
+	var facts []types.Fact
+	for _, seg := range splitSegments(sentenceClause(sent.Text[match[1]:]), match[1], true) {
+		facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
+			[]string{subject}, seg.text, "", "pattern:predication", .6))
+	}
+	return facts
+}
+
+// segment is one descriptor candidate with sentence-relative offsets.
+type segment struct {
+	text       string
+	start, end int
+}
+
+// splitSegments cuts a descriptive span on commas, "and", "with" (and "in"
+// for predication tails, where locatives carry descriptors) into cleaned
+// descriptor segments.
+func splitSegments(text string, base int, splitIn bool) []segment {
+	re := segmentSplitRe
+	if splitIn {
+		re = segmentSplitInRe
+	}
+	var segs []segment
+	prev := 0
+	cuts := append(re.FindAllStringIndex(text, -1), []int{len(text), len(text)})
+	for _, cut := range cuts {
+		if raw := text[prev:cut[0]]; strings.TrimSpace(raw) != "" {
+			if seg, ok := cleanSegment(raw, base+prev); ok {
+				segs = append(segs, seg)
+			}
+		}
+		prev = cut[1]
+	}
+	return segs
+}
+
+// cleanSegment trims a raw segment to its descriptor core, or rejects it.
+func cleanSegment(raw string, start int) (segment, bool) {
+	lead := len(raw) - len(strings.TrimLeft(raw, " \t"))
+	start += lead
+	text := strings.TrimRight(raw[lead:], " \t.,;:!?'\"’”—–")
+	for {
+		word, rest, found := strings.Cut(text, " ")
+		if !found || !segmentLeadDrop[strings.ToLower(word)] {
+			break
+		}
+		cutLen := len(text) - len(strings.TrimLeft(rest, " "))
+		start += cutLen
+		text = text[cutLen:]
+	}
+	words := strings.Fields(text)
+	if len(words) == 0 || len(words) > 10 {
+		return segment{}, false
+	}
+	if segmentBadLead[strings.ToLower(words[0])] {
+		return segment{}, false
+	}
+	hasLetter := false
+	for _, r := range text {
+		if unicode.IsLetter(r) {
+			hasLetter = true
+			break
+		}
+	}
+	if !hasLetter {
+		return segment{}, false
+	}
+	return segment{text: text, start: start, end: start + len(text)}, true
+}
