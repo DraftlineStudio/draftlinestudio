@@ -17,10 +17,6 @@ import (
 // names.
 
 var (
-	// properSubjectRe: a sentence that opens with a capitalized run followed
-	// by a lowercase word — a candidate focus entity doing something.
-	properSubjectRe = regexp.MustCompile(`^\s*(\p{Lu}[\pL\d'’-]*(?:\s+[\p{Lu}\d][\pL\d'’-]*){0,3})\s+\p{Ll}`)
-
 	// copularRe: a neuter pronoun being something — the anaphoric claim the
 	// focus thread resolves.
 	copularRe = regexp.MustCompile(`^\s*(?:It|This|That)\s+(?i:was|is|had\s+been|became|remained|would\s+become)\s+(?:(?i:a|an|the)\s+)?`)
@@ -64,18 +60,6 @@ var classHeadAllow = map[string]bool{
 	"establishment": true, "operation": true, "fixture": true, "institution": true,
 }
 
-// subjectStop are capitalized sentence openers that are never focus entities.
-var subjectStop = map[string]bool{
-	"the": true, "a": true, "an": true, "it": true, "he": true, "she": true,
-	"they": true, "we": true, "i": true, "you": true, "this": true, "that": true,
-	"there": true, "then": true, "when": true, "but": true, "and": true,
-	"if": true, "no": true, "not": true, "now": true, "once": true,
-	"still": true, "after": true, "before": true, "from": true, "in": true,
-	"on": true, "at": true, "by": true, "for": true, "with": true,
-	"his": true, "her": true, "their": true, "its": true, "my": true,
-	"our": true, "your": true, "nobody": true, "someone": true, "everyone": true,
-}
-
 // segmentLeadDrop are words stripped from a descriptor's front.
 var segmentLeadDrop = map[string]bool{"a": true, "an": true, "the": true, "just": true, "still": true, "all": true, "even": true}
 
@@ -112,6 +96,12 @@ func entityFacts(ctx *chapterContext, locFacts []types.Fact) []types.Fact {
 			}
 			continue
 		}
+		if focus != "" && !ctx.hasFiniteVerb(i) {
+			// A verbless fragment inside the focus run describes the focus
+			// ("Velvet rope out front, doormen in tuxedos").
+			facts = append(facts, fragmentDetails(ctx, i, focus)...)
+			continue // a fragment cannot rebind focus
+		}
 		if focus != "" {
 			facts = append(facts, copularFacts(ctx, i, focus)...)
 			facts = append(facts, aliasFacts(ctx, i, focus)...)
@@ -145,36 +135,66 @@ func sameEntity(variant, canonical string) bool {
 	return len(tokens) > 1 && tokens[len(tokens)-1] == base
 }
 
-// properSubject returns the focus candidate a sentence opens with: a proper
-// noun that is not a roster character and that NER does not read as a person.
+// properSubject returns the focus candidate a sentence opens with: a POS
+// proper-noun run that is not a roster character, does not merely possess a
+// common noun ("Harlan's knife came next" is about the knife), and that NER
+// does not read as an unshielded person.
 func properSubject(ctx *chapterContext, sentIdx int) string {
+	toks := ctx.sentenceTokens(sentIdx)
+	if len(toks) == 0 {
+		return ""
+	}
 	sent := ctx.sents[sentIdx]
-	match := properSubjectRe.FindStringSubmatchIndex(sent.Text)
-	if match == nil {
+	first := 0
+	if toks[0].tag == "DT" && startsUpper(toks[0].text) && len(toks) > 1 {
+		first = 1 // "The Gilded Fern": the article joins the name below
+	}
+	end := first
+	for end < len(toks) && end-first < 5 {
+		tag := toks[end].tag
+		if tag == "NNP" || tag == "NNPS" || (tag == "POS" && end > first) {
+			end++
+			continue
+		}
+		break
+	}
+	if end == first {
 		return ""
 	}
-	phrase := sent.Text[match[2]:match[3]]
-	tokens := strings.Fields(phrase)
-	if len(tokens) == 1 && subjectStop[strings.ToLower(strings.TrimRight(tokens[0], "'’s"))] {
+	if toks[end-1].tag == "POS" {
+		return "" // the possessive governs what follows, it is not the subject
+	}
+	relStart, relEnd := toks[0].start-sent.Start, toks[end-1].end-sent.Start
+	if first == 1 && relStart < 0 {
 		return ""
 	}
-	if isHonorificWord(strings.ToLower(strings.TrimSuffix(tokens[0], "."))) {
+	phrase := sent.Text[relStart:relEnd]
+	if isHonorificWord(strings.ToLower(strings.TrimSuffix(strings.Fields(phrase)[0], "."))) {
 		return ""
 	}
 	for _, mention := range ctx.mentions[sentIdx] {
-		if mention.Start == match[2] {
+		if mention.Start >= relStart && mention.Start < relEnd {
 			return "" // a roster character is never an "It" antecedent
 		}
 	}
-	shielded := structuralPlaceShield(phrase)
-	person, nonPerson := ctx.nerClassification(sent.Start+match[2], sent.Start+match[3])
+	shielded := first == 1 || structuralPlaceShield(phrase)
+	person, nonPerson := ctx.nerClassification(sent.Start+relStart, sent.Start+relEnd)
 	if person && !shielded {
 		return ""
 	}
-	if len(tokens) == 1 && !shielded && !nonPerson {
-		return "" // a lone sentence-initial capital proves nothing by itself
+	if end-first == 1 && !shielded && !nonPerson {
+		// The tagger over-tags sentence-initial capitals as NNP ("Front
+		// lights washed..."), so a lone one needs corroboration.
+		return ""
 	}
 	return phrase
+}
+
+func startsUpper(word string) bool {
+	for _, r := range word {
+		return unicode.IsUpper(r)
+	}
+	return false
 }
 
 // structuralPlaceShield reports whether a name's shape refutes a person
@@ -315,6 +335,17 @@ func ownedFeatureFacts(ctx *chapterContext, sentIdx int, focus string) []types.F
 			facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
 				[]string{focus}, seg.text, "", "pattern:possessive-subject", .6))
 		}
+	}
+	return facts
+}
+
+// fragmentDetails binds a verbless fragment's segments to the focus entity.
+func fragmentDetails(ctx *chapterContext, sentIdx int, focus string) []types.Fact {
+	sent := ctx.sents[sentIdx]
+	var facts []types.Fact
+	for _, seg := range splitSegments(sent.Text, 0, false) {
+		facts = append(facts, ctx.fact("entity.detail", sentIdx, sent.Start+seg.start, sent.Start+seg.end,
+			[]string{focus}, seg.text, "fragment", "fragment:focus", .55))
 	}
 	return facts
 }

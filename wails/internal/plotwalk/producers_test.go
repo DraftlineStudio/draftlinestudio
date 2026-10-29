@@ -389,6 +389,31 @@ func TestLocationCanonShortVariant(t *testing.T) {
 	}
 }
 
+func TestEntityFragmentDetails(t *testing.T) {
+	text := "The Brass Ox came next. Velvet rope out front, doormen in waistcoats even on a weekday."
+	details := map[string]string{}
+	for _, fact := range factsOfType(extract(t, text), "entity.detail") {
+		details[fact.Object] = firstSubject(fact)
+	}
+	if details["Velvet rope out front"] != "The Brass Ox" || details["doormen in waistcoats even on a weekday"] != "The Brass Ox" {
+		t.Fatalf("fragment details: %+v", details)
+	}
+}
+
+func TestEntityFragmentNeedsFocus(t *testing.T) {
+	text := "Velvet rope out front, doormen in waistcoats even on a weekday."
+	if details := factsOfType(extract(t, text), "entity.detail"); len(details) != 0 {
+		t.Fatalf("a fragment with no focus produced details: %+v", details)
+	}
+}
+
+func TestEntityFocusIgnoresGovernedPossessiveSubject(t *testing.T) {
+	text := "Harlan's knife came next on the bench. It was a cramped tavern with sawdust floors."
+	if kinds := factsOfType(extract(t, text), "entity.kind"); len(kinds) != 0 {
+		t.Fatalf("a possessed object became a focus entity: %+v", kinds)
+	}
+}
+
 func TestLocationAbstractPhrasesStaySilent(t *testing.T) {
 	text := "Mara sat in the dark, at a loss, in the morning light."
 	if facts := factsOfType(extract(t, text), "setting.location"); len(facts) != 0 {

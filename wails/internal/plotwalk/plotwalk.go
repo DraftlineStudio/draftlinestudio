@@ -41,9 +41,11 @@ type chapterContext struct {
 	// the speech producer for the producers that bind facts to speakers.
 	speakerOf map[int]string
 	tierOf    map[int]string
-	// ner holds prose/v3 entity spans, computed on first use (ner.go).
-	ner      []nerSpan
-	nerReady bool
+	// ner and tokensBySent hold prose/v3 entity spans and POS-tagged tokens,
+	// computed together on first use (ner.go).
+	ner          []nerSpan
+	tokensBySent [][]taggedToken
+	nerReady     bool
 }
 
 // ExtractChapter runs every fact producer over one chapter and returns the
