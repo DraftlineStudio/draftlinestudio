@@ -1,6 +1,7 @@
 package indexing
 
 import (
+	"reflect"
 	"strings"
 	"testing"
 
@@ -115,4 +116,28 @@ func containsFold(values []string, expected string) bool {
 		}
 	}
 	return false
+}
+
+func TestLinguisticEvidenceReusesUnchangedChapters(t *testing.T) {
+	chapters := []string{
+		"Nelwin crossed the empty square before the bells rang.",
+		"Brindlemere kept its lights burning through the storm.",
+	}
+	pool := AnalysisPoolOptions{}
+	first := analyzeBookLinguisticEvidenceWithOptions(chapters, pool)
+	runs := proseDocumentRuns.Load()
+
+	second := analyzeBookLinguisticEvidenceWithOptions(chapters, pool)
+	if proseDocumentRuns.Load() != runs {
+		t.Error("unchanged chapters re-ran the model")
+	}
+	if !reflect.DeepEqual(first, second) {
+		t.Error("cached spans differ from the first run")
+	}
+
+	chapters[1] = chapters[1] + " Nobody answered the door."
+	analyzeBookLinguisticEvidenceWithOptions(chapters, pool)
+	if proseDocumentRuns.Load() == runs {
+		t.Error("changed chapter did not re-run the model")
+	}
 }

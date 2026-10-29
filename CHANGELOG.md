@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02785] - 2026-10-29
+
+### Changed
+- Story analysis after an edit now re-reads only the chapters that changed, making the recurring pass far lighter.
+
 ## [1.0.02784] - 2026-10-29
 
 ### Fixed

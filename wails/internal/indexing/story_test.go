@@ -1,6 +1,7 @@
 package indexing
 
 import (
+	"reflect"
 	"testing"
 
 	"draftline/internal/types"
@@ -103,5 +104,39 @@ func TestAnalyzeStoryProducesObservationsForTheReviewPanel(t *testing.T) {
 		if observation.Title == "" || observation.Kind == "" {
 			t.Fatalf("observation is missing its label: %#v", observation)
 		}
+	}
+}
+
+func TestAnalyzeStoryReusesUnchangedChapters(t *testing.T) {
+	book := types.BookData{Body: []types.ChapterItem{
+		{ID: "one", Title: "The Crossing", Type: "Chapter", Content: `<p>Nelwin waited at the ferry until the lamps went out. The river kept its own counsel.</p>`},
+		{ID: "two", Title: "The Return", Type: "Chapter", Content: `<p>Brindlemere looked smaller from the hill. She walked down anyway.</p>`},
+	}}
+	first := AnalyzeStory(&book, nil)
+	reads := storyChaptersAnalyzed.Load()
+
+	second := AnalyzeStory(&book, nil)
+	if storyChaptersAnalyzed.Load() != reads {
+		t.Error("unchanged chapters were re-read")
+	}
+	if !reflect.DeepEqual(second.Chapters, first.Chapters) {
+		t.Error("reused chapters differ from the first run")
+	}
+
+	// A renamed chapter reuses its metrics under the fresh identity.
+	book.Body[1].Title = "The Long Return"
+	renamed := AnalyzeStory(&book, nil)
+	if storyChaptersAnalyzed.Load() != reads {
+		t.Error("a rename alone re-read the chapter")
+	}
+	if renamed.Chapters[1].Title != "The Long Return" {
+		t.Errorf("reused chapter kept the stale title %q", renamed.Chapters[1].Title)
+	}
+
+	// Edited text re-reads only that chapter.
+	book.Body[1].Content = `<p>Brindlemere looked smaller from the hill. She walked down anyway, counting gates.</p>`
+	AnalyzeStory(&book, nil)
+	if storyChaptersAnalyzed.Load() != reads+1 {
+		t.Errorf("edited chapter re-read %d chapters, want 1", storyChaptersAnalyzed.Load()-reads)
 	}
 }

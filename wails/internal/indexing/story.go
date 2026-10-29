@@ -7,6 +7,8 @@ import (
 	"math"
 	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 	"unicode"
 
@@ -17,6 +19,9 @@ import (
 )
 
 const storyAnalysisEngine = "prose-v3"
+
+// storyChaptersAnalyzed counts full chapter reads, for the cache's tests.
+var storyChaptersAnalyzed atomic.Int64
 
 // AnalyzeStory measures narrative chapters with the bundled Prose models.
 // Progress is optional and is called after each chapter so UI clients can
@@ -67,8 +72,7 @@ func AnalyzeStory(book *types.BookData, progress func(types.StoryAnalysisProgres
 				Percent:      83 + int(math.Round(float64(position)*16/float64(maxInt(1, len(analyzable))))),
 			})
 		}
-		chapter := analyzeStoryChapter(item.chapter, item.index, item.text)
-		result.Chapters = append(result.Chapters, chapter)
+		result.Chapters = append(result.Chapters, cachedStoryChapter(item.chapter, item.index, item.text))
 	}
 
 	result.Overview = aggregateStoryOverview(result.Chapters)
@@ -76,7 +80,40 @@ func AnalyzeStory(book *types.BookData, progress func(types.StoryAnalysisProgres
 	return result
 }
 
+// storyChapterCache keeps each chapter's text-derived metrics keyed by its
+// exact text, so the recurring whole-book pass re-reads only chapters that
+// changed. Identity fields are stamped fresh on every reuse.
+var storyChapterCache = struct {
+	sync.Mutex
+	chapters map[[sha256.Size]byte]types.ChapterAnalysis
+}{chapters: map[[sha256.Size]byte]types.ChapterAnalysis{}}
+
+const storyChapterCacheLimit = 2048
+
+func cachedStoryChapter(chapter types.ChapterItem, index int, text string) types.ChapterAnalysis {
+	key := sha256.Sum256([]byte(text))
+	storyChapterCache.Lock()
+	cached, ok := storyChapterCache.chapters[key]
+	storyChapterCache.Unlock()
+	if ok {
+		cached.ChapterID = chapter.ID
+		cached.ChapterIndex = index
+		cached.Title = chapter.Title
+		cached.Keywords = append([]types.TermCount(nil), cached.Keywords...)
+		return cached
+	}
+	analyzed := analyzeStoryChapter(chapter, index, text)
+	storyChapterCache.Lock()
+	if len(storyChapterCache.chapters) >= storyChapterCacheLimit {
+		storyChapterCache.chapters = map[[sha256.Size]byte]types.ChapterAnalysis{}
+	}
+	storyChapterCache.chapters[key] = analyzed
+	storyChapterCache.Unlock()
+	return analyzed
+}
+
 func analyzeStoryChapter(chapter types.ChapterItem, index int, text string) types.ChapterAnalysis {
+	storyChaptersAnalyzed.Add(1)
 	doc := summarize.NewDocument(text)
 	assessment := doc.Assess()
 	wordCount := int(doc.NumWords)

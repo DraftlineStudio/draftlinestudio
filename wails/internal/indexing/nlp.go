@@ -1,8 +1,10 @@
 package indexing
 
 import (
+	"crypto/sha256"
 	"strings"
 	"sync"
+	"sync/atomic"
 
 	"github.com/jdkato/prose/v3"
 )
@@ -20,7 +22,11 @@ type linguisticEvidence struct {
 	spans []linguisticSpan
 }
 
+// proseDocumentRuns counts model passes, for the cache's tests.
+var proseDocumentRuns atomic.Int64
+
 func analyzeLinguisticEvidence(text string) linguisticEvidence {
+	proseDocumentRuns.Add(1)
 	// Named-entity extraction requires tokenization and POS tagging, but not
 	// sentence segmentation. Models are immutable and shared process-wide by
 	// prose, so repeated chapter analysis does not reload them.
@@ -48,11 +54,64 @@ type linguisticBatch struct {
 	bytes int
 }
 
+// linguisticCache keeps each chapter's spans keyed by its exact text, so the
+// recurring whole-book analysis pays the model only for chapters that
+// changed since the last run. Spans are a few hundred bytes per chapter; the
+// cap guards runaway growth across very long sessions, not normal use. A
+// chapter analyzed alone can classify a boundary name slightly differently
+// than one analyzed inside a batch, the same variance batch sizing already
+// has.
+var linguisticCache = struct {
+	sync.Mutex
+	spans map[[sha256.Size]byte][]linguisticSpan
+}{spans: map[[sha256.Size]byte][]linguisticSpan{}}
+
+const linguisticCacheLimit = 4096
+
 func analyzeBookLinguisticEvidenceWithOptions(chapters []string, pool AnalysisPoolOptions) []linguisticEvidence {
 	result := make([]linguisticEvidence, len(chapters))
 	if len(chapters) == 0 {
 		return result
 	}
+	keys := make([][sha256.Size]byte, len(chapters))
+	missing := []int{}
+	linguisticCache.Lock()
+	for index, text := range chapters {
+		if text == "" {
+			continue
+		}
+		keys[index] = sha256.Sum256([]byte(text))
+		if spans, ok := linguisticCache.spans[keys[index]]; ok {
+			result[index] = linguisticEvidence{spans: spans}
+		} else {
+			missing = append(missing, index)
+		}
+	}
+	linguisticCache.Unlock()
+	if len(missing) == 0 {
+		return result
+	}
+
+	missingTexts := make([]string, len(missing))
+	for position, index := range missing {
+		missingTexts[position] = chapters[index]
+	}
+	fresh := analyzeChaptersUncached(missingTexts, pool)
+
+	linguisticCache.Lock()
+	if len(linguisticCache.spans)+len(missing) > linguisticCacheLimit {
+		linguisticCache.spans = map[[sha256.Size]byte][]linguisticSpan{}
+	}
+	for position, index := range missing {
+		result[index] = fresh[position]
+		linguisticCache.spans[keys[index]] = fresh[position].spans
+	}
+	linguisticCache.Unlock()
+	return result
+}
+
+func analyzeChaptersUncached(chapters []string, pool AnalysisPoolOptions) []linguisticEvidence {
+	result := make([]linguisticEvidence, len(chapters))
 	batches := linguisticBatches(chapters, pool)
 	pool = normalizeAnalysisPoolOptions(pool, len(batches))
 	jobs := make(chan linguisticBatch)
