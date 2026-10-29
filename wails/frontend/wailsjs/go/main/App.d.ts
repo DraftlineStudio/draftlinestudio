@@ -174,6 +174,8 @@ export function SearchStory(arg1:types.BookData,arg2:types.StorySearchRequest):P
 
 export function SetAPIKey(arg1:string):Promise<void>;
 
+export function SetAppDozing(arg1:boolean):Promise<void>;
+
 export function SetLintProjectWords(arg1:Array<string>):Promise<void>;
 
 export function SetProviderKey(arg1:string,arg2:string):Promise<void>;

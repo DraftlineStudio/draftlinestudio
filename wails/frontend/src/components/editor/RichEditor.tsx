@@ -30,6 +30,7 @@ import { useLintStore } from '../../store/lintStore'
 import { fixChapterTypography } from '../../services/typographyFix'
 import { StyleFindings, StyleFindingsPluginKey, placeStyleFindings, type PlacedStyleFinding } from '../../extensions/StyleFindings'
 import { useBookStore } from '../../store/bookStore'
+import { useDozeStore } from '../../store/dozeStore'
 import { useStoryBibleStore } from '../../store/storyBibleStore'
 import { useEditorStore } from '../../store/editorStore'
 import { useAppStore } from '../../store/appStore'
@@ -198,6 +199,19 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
       editor.commands.setContent(content || '<p></p>', false)
     }
   }, [content, editor])
+
+  // Waking from a background doze rebuilt this editor from the stores; put
+  // the writer's cursor back where it was if this is still that chapter.
+  useEffect(() => {
+    if (!editor) return
+    const snapshot = useDozeStore.getState().wakeSnapshot
+    if (!snapshot) return
+    const { currentSection, currentIndex } = useBookStore.getState()
+    if (snapshot.section !== currentSection || snapshot.index !== currentIndex) return
+    useDozeStore.getState().clearWakeSnapshot()
+    const position = Math.min(snapshot.selection, editor.state.doc.content.size)
+    editor.chain().setTextSelection(position).scrollIntoView().run()
+  }, [editor])
 
   // Force decoration recalculation when highlighted character or its aliases change.
   // Read from storyBibleStore, which owns it: bookStore exposes it as a bridge

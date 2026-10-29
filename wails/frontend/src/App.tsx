@@ -28,6 +28,8 @@ import UnsavedChangesDialog from './components/dialogs/UnsavedChangesDialog'
 import BookLockDialog from './components/dialogs/BookLockDialog'
 import HandoverResultDialog from './components/dialogs/HandoverResultDialog'
 import TakeoverRequestDialog from './components/dialogs/TakeoverRequestDialog'
+import { startDozeController, wakeNow } from './services/doze'
+import { useDozeStore } from './store/dozeStore'
 
 // Screens and dialogs that are not on screen at startup. Each one is a
 // parse-and-compile cost the writer would otherwise pay before the editor
@@ -59,6 +61,11 @@ export default function App() {
     setViewMode: s.setViewMode,
   })))
   const { loadSettings, settings, showSettings, showWelcome, setShowWelcome, loadRecentProjects, recentProjects, toggleLeftPanel, showMetadata, showNewChapter, newChapterSection, showExportWizard, showChapterHistory, bottomToolOpen, openStorySearch, closeBottomTool } = useAppStore(useShallow(s => ({ loadSettings: s.loadSettings, settings: s.settings, showSettings: s.showSettings, showWelcome: s.showWelcome, setShowWelcome: s.setShowWelcome, loadRecentProjects: s.loadRecentProjects, recentProjects: s.recentProjects, toggleLeftPanel: s.toggleLeftPanel, showMetadata: s.showMetadata, showNewChapter: s.showNewChapter, newChapterSection: s.newChapterSection, showExportWizard: s.showExportWizard, showChapterHistory: s.showChapterHistory, bottomToolOpen: s.bottomToolOpen, openStorySearch: s.openStorySearch, closeBottomTool: s.closeBottomTool })))
+  // Background doze: after the window sits unfocused the workspace below is
+  // torn down to free memory and rebuilt from the stores on focus.
+  const dozing = useDozeStore(s => s.dozing)
+  useEffect(() => startDozeController(), [])
+
   const prevThemeRef = useRef<'light' | 'dark' | null>(null)
   const [isTransitioning, setIsTransitioning] = useState(false)
   const [targetTheme, setTargetTheme] = useState<'light' | 'dark'>('dark')
@@ -352,26 +359,35 @@ export default function App() {
       <ThemeTransitionOverlay isTransitioning={isTransitioning} targetTheme={targetTheme} nonce={transitionNonce} />
       <TitleBar />
       <div className="main-layout">
-        {/* The character codex is its own workspace: the manuscript rail does
-            nothing there, so it gives the codex the width instead. */}
-        {viewMode !== 'cast' && <ChapterPanel />}
-        {viewMode === 'cast' ? (
-          <Suspense fallback={null}><CharactersView /></Suspense>
-        ) : viewMode === 'planner' ? (
-          <ErrorBoundary name="Planner">
-            <Suspense fallback={null}><PlannerView /></Suspense>
-          </ErrorBoundary>
+        {dozing ? (
+          <div className="doze-screen" onClick={wakeNow}>
+            <div className="doze-title">Resting</div>
+            <div className="doze-hint">Memory freed while in the background. Click to pick up where you left off.</div>
+          </div>
         ) : (
-          <ErrorBoundary name="Editor">
-            <EditorPanel />
-          </ErrorBoundary>
+          <>
+            {/* The character codex is its own workspace: the manuscript rail does
+                nothing there, so it gives the codex the width instead. */}
+            {viewMode !== 'cast' && <ChapterPanel />}
+            {viewMode === 'cast' ? (
+              <Suspense fallback={null}><CharactersView /></Suspense>
+            ) : viewMode === 'planner' ? (
+              <ErrorBoundary name="Planner">
+                <Suspense fallback={null}><PlannerView /></Suspense>
+              </ErrorBoundary>
+            ) : (
+              <ErrorBoundary name="Editor">
+                <EditorPanel />
+              </ErrorBoundary>
+            )}
+            {viewMode === 'planner' && <PlannerPanel />}
+            {viewMode === 'editor' && <ToolsPanel />}
+          </>
         )}
-        {viewMode === 'planner' && <PlannerPanel />}
-        {viewMode === 'editor' && <ToolsPanel />}
       </div>
-      {bottomToolOpen && viewMode === 'editor' && <StorySearchToolWindow />}
+      {!dozing && bottomToolOpen && viewMode === 'editor' && <StorySearchToolWindow />}
       <StatusBar />
-      <AnalysisCoordinator />
+      {!dozing && <AnalysisCoordinator />}
       {showMetadata && <Suspense fallback={null}><BookInfoDialog /></Suspense>}
       {showNewChapter && newChapterSection && (
         <NewChapterDialog section={newChapterSection} />

@@ -689,6 +689,56 @@ func TestCodexSuggestions(t *testing.T) {
 	}
 }
 
+func TestSetDozing(t *testing.T) {
+	engine := NewEngine()
+	loaded := make(chan int64, 8)
+	engine.SetNotify(func(epoch int64) { loaded <- epoch })
+	engine.Configure(types.AppSettings{
+		GrammarCheckEnabled: true, StyleCheckEnabled: true,
+		SpellCheckEnabled: true, SpellLanguage: "en_US",
+	})
+	req := types.LintRequest{Blocks: []types.LintBlock{{ID: "b", Text: "ok"}}}
+	waitReady := func() {
+		for i := 0; i < 8; i++ {
+			if engine.LintBlocks(req).SpellReady {
+				return
+			}
+			<-loaded
+		}
+		t.Fatal("dictionary never became ready")
+	}
+	waitReady()
+
+	// Dozing drops the dictionary without waking clients.
+	engine.SetDozing(true)
+	if engine.LintBlocks(req).SpellReady {
+		t.Error("dictionary survived dozing")
+	}
+	// Settings pushed while dozing must not reload it.
+	engine.Configure(types.AppSettings{
+		GrammarCheckEnabled: false, StyleCheckEnabled: true,
+		SpellCheckEnabled: true, SpellLanguage: "en_US",
+	})
+	if engine.LintBlocks(req).SpellReady {
+		t.Error("configure reloaded the dictionary while dozing")
+	}
+
+	// Waking reloads it and announces readiness through the epoch.
+	engine.SetDozing(false)
+	waitReady()
+
+	// Waking with spell checking off stays unloaded.
+	engine.Configure(types.AppSettings{
+		GrammarCheckEnabled: true, StyleCheckEnabled: true,
+		SpellCheckEnabled: false, SpellLanguage: "en_US",
+	})
+	engine.SetDozing(true)
+	engine.SetDozing(false)
+	if engine.LintBlocks(req).SpellReady {
+		t.Error("dictionary loaded on wake despite spell checking being off")
+	}
+}
+
 // A response must never carry an epoch newer than the configuration it was
 // computed against: the client would cache stale results as current, leaving
 // codex names flagged until the next invalidation. Regression test for the

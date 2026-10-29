@@ -632,6 +632,30 @@ html, body, #root {
     overflow: hidden;
 }
 
+/* Background doze: stands in for the whole workspace while it is torn down. */
+.doze-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    cursor: pointer;
+    user-select: none;
+}
+
+.doze-title {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.doze-hint {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    opacity: 0.7;
+}
+
 /* ===== SCROLLBARS ===== */
 ::-webkit-scrollbar {
     width: 6px;

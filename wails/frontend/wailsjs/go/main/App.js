@@ -342,6 +342,10 @@ export function SetAPIKey(arg1) {
   return window['go']['main']['App']['SetAPIKey'](arg1);
 }
 
+export function SetAppDozing(arg1) {
+  return window['go']['main']['App']['SetAppDozing'](arg1);
+}
+
 export function SetLintProjectWords(arg1) {
   return window['go']['main']['App']['SetLintProjectWords'](arg1);
 }

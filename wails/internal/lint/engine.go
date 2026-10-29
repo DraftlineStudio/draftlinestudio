@@ -28,6 +28,7 @@ type Engine struct {
 	dict           *speller.Dictionary
 	loading        bool
 	loadGen        int
+	dozing         bool
 
 	epoch  atomic.Int64
 	notify func(epoch int64)
@@ -99,7 +100,7 @@ func (e *Engine) Configure(settings types.AppSettings) {
 		e.dict = nil
 		e.loading = false
 		e.loadGen++
-	} else if e.dict == nil && !e.loading || languageChanged {
+	} else if !e.dozing && (e.dict == nil && !e.loading || languageChanged) {
 		e.startLoadLocked()
 	}
 	e.mu.Unlock()
@@ -128,6 +129,28 @@ func (e *Engine) SetProjectWords(names []string) {
 	e.mu.Unlock()
 	if changed {
 		e.bump()
+	}
+}
+
+// SetDozing puts the engine into its background idle: the dictionary — its
+// largest allocation — is dropped while the window sits unfocused, and
+// reloaded the moment the writer comes back. The reload's completion bumps
+// the epoch, so the rebuilt editor re-lints with spelling once it is ready.
+func (e *Engine) SetDozing(dozing bool) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.dozing == dozing {
+		return
+	}
+	e.dozing = dozing
+	if dozing {
+		e.dict = nil
+		e.loading = false
+		e.loadGen++
+		return
+	}
+	if e.spellEnabled && e.dict == nil && !e.loading {
+		e.startLoadLocked()
 	}
 }
 

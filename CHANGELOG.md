@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02783] - 2026-10-29
+
+### Added
+- Draftline now frees its memory while the window sits in the background and picks up exactly where you left off on focus.
+
 ## [1.0.02782] - 2026-10-29
 
 ### Changed
