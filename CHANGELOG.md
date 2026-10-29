@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02786] - 2026-10-29
+
+### Fixed
+- Background resting now reads the real window state, so minimizing actually frees memory on Linux.
+
 ## [1.0.02785] - 2026-10-29
 
 ### Changed

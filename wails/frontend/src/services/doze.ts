@@ -1,4 +1,4 @@
-import { SetAppDozing } from '../../wailsjs/go/main/App'
+import { IsWindowMinimised, SetAppDozing } from '../../wailsjs/go/main/App'
 import { useDozeStore, type WakeSnapshot } from '../store/dozeStore'
 import { useBookStore } from '../store/bookStore'
 import { useAppStore } from '../store/appStore'
@@ -54,11 +54,13 @@ let leaning = false
 function enterLean(): void {
   if (leaning) return
   leaning = true
+  console.info('[doze] leaning: dictionary freed, UI untouched')
   void SetAppDozing(true)
 }
 
 function enterDoze(): void {
   leaning = true
+  console.info('[doze] dozing: workspace torn down')
   useDozeStore.getState().enterDoze(snapshotPlace())
   void SetAppDozing(true)
 }
@@ -69,15 +71,29 @@ export function wakeNow(): void {
   if (useDozeStore.getState().dozing) useDozeStore.getState().wake()
   if (leaning) {
     leaning = false
+    console.info('[doze] awake: reloading')
     void SetAppDozing(false)
   }
 }
 
-/** One poll of the real window state. Focus and blur events are unreliable
- * in the embedded webview, so presence is read, never inferred from events;
- * the listeners below only make waking instant. */
-function tick(): void {
-  const hidden = document.visibilityState === 'hidden'
+/** One poll of the real window state. The webview's own focus and visibility
+ * signals are unreliable on Linux (hasFocus stays true, minimize never flips
+ * visibilityState), so the native window is asked through Go; the DOM
+ * signals only sharpen the picture where they do work, and the listeners
+ * below make waking instant. */
+let polling = false
+
+async function tick(): Promise<void> {
+  if (polling) return
+  polling = true
+  let minimised = false
+  try {
+    minimised = await IsWindowMinimised()
+  } catch {
+    // Bridge not ready yet: treat as present.
+  }
+  polling = false
+  const hidden = minimised || document.visibilityState === 'hidden'
   if (!hidden && document.hasFocus()) {
     wakeNow()
     return
@@ -98,9 +114,9 @@ function tick(): void {
 /** Starts the presence poll and the instant-wake listeners. Returns the
  * teardown. */
 export function startDozeController(): () => void {
-  const timer = setInterval(tick, CHECK_MS)
+  const timer = setInterval(() => { void tick() }, CHECK_MS)
   const onWakeSignal = () => wakeNow()
-  const onVisibility = () => tick()
+  const onVisibility = () => { void tick() }
   window.addEventListener('focus', onWakeSignal)
   window.addEventListener('pointerdown', onWakeSignal)
   window.addEventListener('keydown', onWakeSignal)

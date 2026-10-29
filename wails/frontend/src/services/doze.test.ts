@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 vi.mock('../../wailsjs/go/main/App', () => ({
   SetAppDozing: vi.fn(() => Promise.resolve()),
+  IsWindowMinimised: vi.fn(() => Promise.resolve(false)),
 }))
 vi.mock('../store/readAloudStore', () => ({
   useReadAloudStore: {

@@ -194,6 +194,10 @@ export function InspectBookLock(arg1) {
   return window['go']['main']['App']['InspectBookLock'](arg1);
 }
 
+export function IsWindowMinimised() {
+  return window['go']['main']['App']['IsWindowMinimised']();
+}
+
 export function LintBlocks(arg1) {
   return window['go']['main']['App']['LintBlocks'](arg1);
 }
