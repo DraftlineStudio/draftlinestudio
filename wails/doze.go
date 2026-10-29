@@ -1,6 +1,7 @@
 package main
 
 import (
+	"log"
 	"runtime/debug"
 
 	"github.com/wailsapp/wails/v2/pkg/runtime"
@@ -21,6 +22,11 @@ func (a *App) IsWindowMinimised() bool {
 // page to the OS, so a backgrounded Draftline idles as small as it can; waking
 // reloads them in the background.
 func (a *App) SetAppDozing(dozing bool) {
+	if dozing {
+		log.Print("doze: freeing reloadable memory")
+	} else {
+		log.Print("doze: waking, reloading")
+	}
 	a.lint.SetDozing(dozing)
 	if dozing {
 		go debug.FreeOSMemory()
