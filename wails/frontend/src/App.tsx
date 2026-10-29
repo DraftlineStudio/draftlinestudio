@@ -387,7 +387,9 @@ export default function App() {
       </div>
       {!dozing && bottomToolOpen && viewMode === 'editor' && <StorySearchToolWindow />}
       <StatusBar />
-      {!dozing && <AnalysisCoordinator />}
+      {/* Stays mounted through doze: it is non-visual, and a remount forgets
+          which book was analyzed, re-running a full analysis on every wake. */}
+      <AnalysisCoordinator />
       {showMetadata && <Suspense fallback={null}><BookInfoDialog /></Suspense>}
       {showNewChapter && newChapterSection && (
         <NewChapterDialog section={newChapterSection} />

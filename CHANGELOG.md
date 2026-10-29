@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02787] - 2026-10-29
+
+### Fixed
+- Waking from background rest no longer re-runs the whole story analysis, which was spiking memory in a loop.
+
 ## [1.0.02786] - 2026-10-29
 
 ### Fixed

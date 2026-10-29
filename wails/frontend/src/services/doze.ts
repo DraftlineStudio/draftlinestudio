@@ -82,6 +82,7 @@ export function wakeNow(): void {
  * signals only sharpen the picture where they do work, and the listeners
  * below make waking instant. */
 let polling = false
+let presentPolls = 0
 
 async function tick(): Promise<void> {
   if (polling) return
@@ -95,9 +96,15 @@ async function tick(): Promise<void> {
   polling = false
   const hidden = minimised || document.visibilityState === 'hidden'
   if (!hidden && document.hasFocus()) {
-    wakeNow()
+    // A polled wake from the full doze waits for two consecutive present
+    // reads: GTK's minimised state can flap, and each false wake rebuilds
+    // the workspace. A real click, keypress, or focus event wakes instantly
+    // through the listeners.
+    presentPolls++
+    if (!useDozeStore.getState().dozing || presentPolls >= 2) wakeNow()
     return
   }
+  presentPolls = 0
   if (!hidden && useDozeStore.getState().dozing) {
     // Visible again (restored, workspace switch back) but not yet focused:
     // the writer can see the window, so rebuild it.
