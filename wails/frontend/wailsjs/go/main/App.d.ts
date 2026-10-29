@@ -100,6 +100,8 @@ export function IndexBook(arg1:types.BookData):Promise<types.IndexResult>;
 
 export function InspectBookLock(arg1:string):Promise<types.BookLockInfo>;
 
+export function LintBlocks(arg1:types.LintRequest):Promise<types.LintResponse>;
+
 export function ListAIProviderModels(arg1:string,arg2:string,arg3:string):Promise<Array<string>>;
 
 export function ListBackups():Promise<Array<types.BackupInfo>>;

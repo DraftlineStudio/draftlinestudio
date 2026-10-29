@@ -11,6 +11,7 @@ import { useAppStore } from '../../store/appStore'
 import { useBookStore } from '../../store/bookStore'
 import { getSectionArray } from '../../store/chapters'
 import { useEditorStore } from '../../store/editorStore'
+import { useLintStore } from '../../store/lintStore'
 import { clearSpotlight, updateSpotlight } from '../../extensions/RangeSpotlight'
 import { fixChapterTypography } from '../../services/typographyFix'
 import { getDictionaryRoot, getSuggestions, normalizeCustomDictionary } from '../../services/spellCheck'
@@ -74,6 +75,11 @@ export default function Proofread() {
     return styleFindingsFor(book.analysis?.style, globalIndex)
   }, [book, currentSection, currentIndex, settings.style_check_enabled])
 
+  // The shared lint catalog: refresh re-derives whenever the underline
+  // extension publishes new results, dictionary and settings changes
+  // included, so the walk can never go stale against the squiggles.
+  const lintRevision = useLintStore(s => s.revision)
+
   const refresh = useCallback(() => {
     const editor = liveEditor()
     if (!editor) {
@@ -81,11 +87,11 @@ export default function Proofread() {
       setWordCount(0)
       return
     }
-    setDetections(collectDetections(editor, backendFindings)
+    setDetections(collectDetections(editor, backendFindings, useLintStore.getState().blocks)
       .filter(detection => !skippedRef.current.has(detection.key)))
     const text = editor.state.doc.textBetween(0, editor.state.doc.content.size, ' ')
     setWordCount(text.split(/\s+/).filter(Boolean).length)
-  }, [backendFindings])
+  }, [backendFindings, lintRevision])
 
   // The editorRef dependency rebinds the listener when the editor instance
   // appears or is remounted, so the walk never goes deaf to edits.
@@ -170,8 +176,7 @@ export default function Proofread() {
   const fixTypography = useCallback(() => {
     const editor = liveEditor()
     if (!editor) return
-    fixChapterTypography(editor)
-    refresh()
+    void fixChapterTypography(editor).then(() => refresh())
   }, [refresh])
 
   // ↑/↓ move, Enter applies the first suggestion, Esc ignores — while focus

@@ -1,7 +1,8 @@
 import type { Editor } from '@tiptap/core'
-import { analyzeGrammar } from './grammarCheck'
+import type { LintIssue } from './lintClient'
+import type { LintedBlock } from '../store/lintStore'
 import { checkWord, isLoaded as isSpellCheckLoaded } from './spellCheck'
-import { blockText } from '../extensions/GrammarCheck'
+import { blockText } from '../extensions/Lint'
 import { placeStyleFindings } from '../extensions/StyleFindings'
 import type { Section, StyleData, StyleFinding } from '../types/draftline'
 
@@ -61,9 +62,15 @@ export function detectionKey(detection: Detection): string {
   return `${detection.rule}|${detection.text}|${detection.before.slice(-12)}|${detection.after.slice(0, 12)}`
 }
 
-export function collectDetections(editor: Editor, backendFindings: StyleFinding[]): Detection[] {
+export function collectDetections(editor: Editor, backendFindings: StyleFinding[], lintedBlocks: LintedBlock[]): Detection[] {
   const detections: Detection[] = []
   const doc = editor.state.doc
+
+  // Lint results are keyed by block text, the same way the underline
+  // extension caches them, so a block is matched by what it says, not where
+  // it sits — positions come from this walk and are always current.
+  const lintedByText = new Map<string, LintIssue[]>()
+  for (const block of lintedBlocks) lintedByText.set(block.text, block.issues)
 
   doc.descendants((node, pos) => {
     if (!node.isTextblock) return
@@ -71,7 +78,7 @@ export function collectDetections(editor: Editor, backendFindings: StyleFinding[
     const text = blockText(node)
     const slice = (from: number, to: number) => text.slice(Math.max(0, from), Math.min(text.length, to))
 
-    for (const issue of analyzeGrammar(text)) {
+    for (const issue of lintedByText.get(text) ?? []) {
       detections.push({
         kind: issue.kind === 'style' ? 'style' : 'grammar',
         rule: issue.rule,

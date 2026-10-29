@@ -13,7 +13,7 @@ import CharacterCount from '@tiptap/extension-character-count'
 import { FontSize } from '../../extensions/FontSize'
 import { CharacterHighlight } from '../../extensions/CharacterHighlight'
 import { SpellCheck } from '../../extensions/SpellCheck'
-import { GrammarCheck, blockText } from '../../extensions/GrammarCheck'
+import { Lint, blockText } from '../../extensions/Lint'
 import { ChapterSearch } from '../../extensions/ChapterSearch'
 import { RangeSpotlight } from '../../extensions/RangeSpotlight'
 import { PluginDockBars } from '../plugins/PluginMounts'
@@ -25,7 +25,8 @@ import ReopenButton from './readaloud/ReopenButton'
 import { useReadAloudStore } from '../../store/readAloudStore'
 import ContextMenu, { ContextMenuItem } from '../ContextMenu'
 import { checkWord, getDictionaryRoot, getImmediateSuggestions, getSuggestions, isLoaded as isSpellCheckLoaded, normalizeCustomDictionary, setCustomWords, setIgnoredWords, setSpellCheckEnabled } from '../../services/spellCheck'
-import { analyzeGrammar, setGrammarCheckEnabled, setStyleCheckEnabled, type GrammarIssue } from '../../services/grammarCheck'
+import { lintBlocks, type LintIssue } from '../../services/lintClient'
+import { useLintStore } from '../../store/lintStore'
 import { fixChapterTypography } from '../../services/typographyFix'
 import { StyleFindings, StyleFindingsPluginKey, placeStyleFindings, type PlacedStyleFinding } from '../../extensions/StyleFindings'
 import { useBookStore } from '../../store/bookStore'
@@ -51,7 +52,7 @@ interface ContextMenuState {
   wordEnd?: number
   suggestions?: string[]
   suggestionsLoading?: boolean
-  grammarIssue?: GrammarIssue & { absoluteFrom: number; absoluteTo: number }
+  grammarIssue?: LintIssue & { absoluteFrom: number; absoluteTo: number }
   styleFinding?: PlacedStyleFinding
 }
 
@@ -85,9 +86,9 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
       void saveSettings({ custom_dictionary: normalizedDictionary })
     }
     setSpellCheckEnabled(settings.spell_check_enabled)
-    setGrammarCheckEnabled(settings.grammar_check_enabled)
-    setStyleCheckEnabled(settings.style_check_enabled)
-  }, [settings.custom_dictionary, settings.spell_check_enabled, settings.grammar_check_enabled, settings.style_check_enabled, saveSettings])
+    // The grammar and style toggles live in the Go lint engine, which learns
+    // about them through SaveSettings and answers with a re-lint event.
+  }, [settings.custom_dictionary, settings.spell_check_enabled, saveSettings])
 
   const handleUpdate = useCallback(
     ({ editor }: { editor: ReturnType<typeof useEditor> & { getHTML: () => string } }) => {
@@ -162,7 +163,7 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
       Superscript,
       CharacterCount,
       SpellCheck,
-      GrammarCheck,
+      Lint,
       StyleFindings.configure({ getFindings: () => styleFindingsRef.current }),
       ChapterSearch,
       RangeSpotlight,
@@ -271,15 +272,35 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
         const offsetInNode = from - nodeStart
 
         if (settings.grammar_check_enabled || settings.style_check_enabled) {
-          const grammarIssue = analyzeGrammar(text).find(
-            issue => offsetInNode >= issue.from && offsetInNode <= issue.to,
-          )
-          if (grammarIssue) {
-            menuState.grammarIssue = {
-              ...grammarIssue,
-              absoluteFrom: nodeStart + grammarIssue.from,
-              absoluteTo: nodeStart + grammarIssue.to,
+          const hitTest = (issues: LintIssue[]) =>
+            issues.find(issue => offsetInNode >= issue.from && offsetInNode <= issue.to)
+          const linted = useLintStore.getState().blocks
+            .find(block => block.blockFrom === nodeStart - 1 && block.text === text)
+          if (linted) {
+            const grammarIssue = hitTest(linted.issues)
+            if (grammarIssue) {
+              menuState.grammarIssue = {
+                ...grammarIssue,
+                absoluteFrom: nodeStart + grammarIssue.from,
+                absoluteTo: nodeStart + grammarIssue.to,
+              }
             }
+          } else {
+            // The chapter's first lint may still be in flight: ask for this
+            // one block and fill the open menu in when the answer lands.
+            const menuX = e.clientX
+            const menuY = e.clientY
+            void lintBlocks([{ id: 'context', text }]).then(({ results }) => {
+              const hit = hitTest(results[0]?.issues ?? [])
+              if (!hit) return
+              setContextMenu(current => {
+                if (!current || current.x !== menuX || current.y !== menuY || current.grammarIssue) return current
+                return {
+                  ...current,
+                  grammarIssue: { ...hit, absoluteFrom: nodeStart + hit.from, absoluteTo: nodeStart + hit.to },
+                }
+              })
+            })
           }
         }
 
@@ -409,7 +430,7 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
   }
 
   function handleGrammarSuggestion(
-    issue: GrammarIssue & { absoluteFrom: number; absoluteTo: number },
+    issue: LintIssue & { absoluteFrom: number; absoluteTo: number },
     replacement: string,
   ) {
     if (!editor) return
@@ -526,7 +547,7 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
     {
       label: 'Fix typography in this chapter',
       icon: <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M9 7c-2 0-3 1.5-3 3s1 3 3 3c0 2-1 3-3 4"/><path d="M18 7c-2 0-3 1.5-3 3s1 3 3 3c0 2-1 3-3 4"/></svg>,
-      onClick: () => { if (editor) fixChapterTypography(editor) },
+      onClick: () => { if (editor) void fixChapterTypography(editor) },
       disabled: !editor,
     },
   )

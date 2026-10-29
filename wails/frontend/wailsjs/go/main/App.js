@@ -194,6 +194,10 @@ export function InspectBookLock(arg1) {
   return window['go']['main']['App']['InspectBookLock'](arg1);
 }
 
+export function LintBlocks(arg1) {
+  return window['go']['main']['App']['LintBlocks'](arg1);
+}
+
 export function ListAIProviderModels(arg1, arg2, arg3) {
   return window['go']['main']['App']['ListAIProviderModels'](arg1, arg2, arg3);
 }

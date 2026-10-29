@@ -14,6 +14,7 @@ import (
 	"draftline/internal/backup"
 	"draftline/internal/export"
 	"draftline/internal/indexing"
+	"draftline/internal/lint"
 	"draftline/internal/logging"
 	"draftline/internal/types"
 
@@ -35,7 +36,7 @@ func (a *App) RestoreBackup(number int) types.SaveResult {
 }
 
 // AppVersion Format: MAJOR.MINOR.BUILD - Example: 0.8.02313 → 0.8.02314 (bug fix) → 0.9.02315 (new feature set)
-const AppVersion = "1.0.02777"
+const AppVersion = "1.0.02778"
 
 // App is the main application struct bound to the frontend.
 type App struct {
@@ -62,6 +63,10 @@ type App struct {
 	// plugins is the plugin-platform host: discovered installs plus the
 	// sidecar supervisor (see plugins.go).
 	plugins *pluginHost
+
+	// lint serves the editor's continuous grammar and typography checks
+	// (see lint.go and internal/lint).
+	lint *lint.Engine
 
 	// bookLock holds the per-book instance lock (see locking.go).
 	bookLock bookLockState
@@ -313,7 +318,7 @@ func (a *App) DeleteCharacterEvent(book types.BookData, eventID string) types.Bo
 }
 
 func NewApp() *App {
-	return &App{}
+	return &App{lint: lint.NewEngine()}
 }
 
 func (a *App) startup(ctx context.Context) {
@@ -338,6 +343,7 @@ func (a *App) startup(ctx context.Context) {
 	// After setSettings: moving the legacy key reads and rewrites settings.
 	a.setSettings(a.migrateAIProvidersOnce(raw))
 	logging.SetEnabled(raw.AIDebugLogging)
+	a.configureLint(raw)
 
 	a.initPlugins(pluginDevDir(os.Args[1:]))
 

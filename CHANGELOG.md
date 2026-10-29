@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02778] - 2026-10-29
+
+### Changed
+- Grammar and typography checking now run in the desktop engine, keeping the editor lighter.
+
 ## [1.0.02777] - 2026-10-28
 
 ### Changed

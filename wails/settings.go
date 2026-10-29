@@ -171,6 +171,7 @@ func (a *App) SaveSettings(settings types.AppSettings) error {
 	settings.AIProviders = a.getSettings().AIProviders
 	a.setSettings(settings)
 	logging.SetEnabled(settings.AIDebugLogging)
+	a.configureLint(settings)
 
 	onDisk := settings
 	if legacy := a.getLegacyAPIKey(); legacy != "" {

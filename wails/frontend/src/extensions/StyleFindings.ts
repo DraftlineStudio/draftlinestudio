@@ -3,7 +3,7 @@ import type { Node as ProseMirrorNode } from '@tiptap/pm/model'
 import { Plugin, PluginKey } from '@tiptap/pm/state'
 import { Decoration, DecorationSet } from '@tiptap/pm/view'
 import type { StyleFinding } from '../types/draftline'
-import { blockText } from './GrammarCheck'
+import { blockText } from './Lint'
 
 // Renders the analysis pipeline's style findings (book.analysis.style) as
 // amber underlines. Findings carry plaintext offsets the editor cannot use
