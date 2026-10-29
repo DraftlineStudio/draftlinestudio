@@ -547,13 +547,102 @@ func TestUTF16Offsets(t *testing.T) {
 
 func TestConfigureEpoch(t *testing.T) {
 	engine := NewEngine()
-	before := engine.Epoch()
-	epoch, changed := engine.Configure(types.AppSettings{GrammarCheckEnabled: true, StyleCheckEnabled: true})
-	if changed || epoch != before {
-		t.Errorf("no-op configure changed=%v epoch=%d, want unchanged %d", changed, epoch, before)
+	var notified []int64
+	engine.SetNotify(func(epoch int64) { notified = append(notified, epoch) })
+
+	engine.Configure(types.AppSettings{GrammarCheckEnabled: true, StyleCheckEnabled: true, SpellCheckEnabled: false})
+	first := len(notified) // turning spell off from the default counts once
+	engine.Configure(types.AppSettings{GrammarCheckEnabled: true, StyleCheckEnabled: true, SpellCheckEnabled: false})
+	if len(notified) != first {
+		t.Errorf("no-op configure notified: %v", notified)
 	}
-	epoch, changed = engine.Configure(types.AppSettings{GrammarCheckEnabled: false, StyleCheckEnabled: true})
-	if !changed || epoch != before+1 {
-		t.Errorf("toggle configure changed=%v epoch=%d, want %d", changed, epoch, before+1)
+	engine.Configure(types.AppSettings{GrammarCheckEnabled: false, StyleCheckEnabled: true, SpellCheckEnabled: false})
+	if len(notified) != first+1 {
+		t.Errorf("toggle configure notified %d times, want %d", len(notified), first+1)
 	}
+
+	engine.SetProjectWords([]string{"Mara Ionescu"})
+	if len(notified) != first+2 {
+		t.Errorf("project words did not bump the epoch: %v", notified)
+	}
+	engine.SetProjectWords([]string{"Ionescu Mara"})
+	if len(notified) != first+2 {
+		t.Errorf("identical project words bumped the epoch: %v", notified)
+	}
+}
+
+func TestSpellingInLintBlocks(t *testing.T) {
+	engine := NewEngine()
+	loaded := make(chan int64, 4)
+	engine.SetNotify(func(epoch int64) { loaded <- epoch })
+	engine.Configure(types.AppSettings{
+		GrammarCheckEnabled: true, StyleCheckEnabled: true,
+		SpellCheckEnabled: true, SpellLanguage: "en_US",
+		CustomDictionary: []string{"Draftline"},
+	})
+	// The configure bump arrives first; wait until a response says the
+	// dictionary is ready.
+	req := types.LintRequest{Blocks: []types.LintBlock{{ID: "b", Text: "The recieve signal from Draftline reached Nelwin."}}}
+	for i := 0; i < 4; i++ {
+		if engine.LintBlocks(req).SpellReady {
+			break
+		}
+		<-loaded
+	}
+	resp := engine.LintBlocks(req)
+	if !resp.SpellReady {
+		t.Fatal("dictionary never became ready")
+	}
+	spelled := map[string]bool{}
+	for _, is := range resp.Results[0].Issues {
+		if is.Kind == "spelling" {
+			spelled[req.Blocks[0].Text[utf16SpanStart(req.Blocks[0].Text, is.From):utf16SpanStart(req.Blocks[0].Text, is.To)]] = true
+		}
+	}
+	if !spelled["recieve"] || !spelled["Nelwin"] || spelled["Draftline"] {
+		t.Errorf("spelling issues = %v, want recieve and Nelwin flagged, Draftline passed", spelled)
+	}
+
+	engine.SetProjectWords([]string{"Nelwin Brindle"})
+	resp = engine.LintBlocks(req)
+	for _, is := range resp.Results[0].Issues {
+		if is.Kind != "spelling" {
+			continue
+		}
+		if word := req.Blocks[0].Text[is.From:is.To]; word == "Nelwin" {
+			t.Errorf("Nelwin still flagged after SetProjectWords")
+		}
+	}
+
+	suggestions := engine.SpellSuggest("recieve", 5)
+	found := false
+	for _, suggestion := range suggestions {
+		if suggestion == "receive" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("SpellSuggest(recieve) = %v, want receive", suggestions)
+	}
+
+	// Turning spell checking off frees the dictionary and stops flagging.
+	engine.Configure(types.AppSettings{
+		GrammarCheckEnabled: true, StyleCheckEnabled: true,
+		SpellCheckEnabled: false, SpellLanguage: "en_US",
+	})
+	resp = engine.LintBlocks(req)
+	if resp.SpellReady {
+		t.Error("SpellReady should be false after disabling spell check")
+	}
+	for _, is := range resp.Results[0].Issues {
+		if is.Kind == "spelling" {
+			t.Errorf("spelling issue survived the toggle: %+v", is)
+		}
+	}
+}
+
+// utf16SpanStart maps a UTF-16 offset back to a byte offset for an
+// ASCII-only test string, where they coincide.
+func utf16SpanStart(_ string, offset int) int {
+	return offset
 }

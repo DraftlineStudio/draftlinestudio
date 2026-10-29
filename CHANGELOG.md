@@ -2,6 +2,14 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02779] - 2026-10-29
+
+### Changed
+- Spelling now runs in the desktop engine, cutting the editor's memory use.
+
+### Fixed
+- Adding a word to the dictionary now clears it from the Proofread sidebar immediately.
+
 ## [1.0.02778] - 2026-10-29
 
 ### Changed

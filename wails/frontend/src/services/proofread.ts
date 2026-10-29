@@ -1,7 +1,6 @@
 import type { Editor } from '@tiptap/core'
 import type { LintIssue } from './lintClient'
 import type { LintedBlock } from '../store/lintStore'
-import { checkWord, isLoaded as isSpellCheckLoaded } from './spellCheck'
 import { blockText } from '../extensions/Lint'
 import { placeStyleFindings } from '../extensions/StyleFindings'
 import type { Section, StyleData, StyleFinding } from '../types/draftline'
@@ -30,9 +29,6 @@ export interface Detection {
   // carry their own dismissal actions.
   finding?: StyleFinding
 }
-
-// Keep in sync with spellWordPattern in services/spellCheck.ts.
-const wordPattern = /\p{Script=Latin}+(?:['’‘ʼ＇]\p{Script=Latin}+)*/gu
 
 const contextChars = 48
 
@@ -80,7 +76,7 @@ export function collectDetections(editor: Editor, backendFindings: StyleFinding[
 
     for (const issue of lintedByText.get(text) ?? []) {
       detections.push({
-        kind: issue.kind === 'style' ? 'style' : 'grammar',
+        kind: issue.kind === 'style' ? 'style' : issue.kind === 'spelling' ? 'spelling' : 'grammar',
         rule: issue.rule,
         from: pos + 1 + issue.from,
         to: pos + 1 + issue.to,
@@ -93,36 +89,6 @@ export function collectDetections(editor: Editor, backendFindings: StyleFinding[
       })
     }
 
-    if (isSpellCheckLoaded()) {
-      // Per text node like the SpellCheck extension, so offsets agree with
-      // its underlines; numbers glued to words stay unflagged.
-      node.descendants((child, childPos) => {
-        if (!child.isText) return
-        const childText = child.text || ''
-        const base = pos + 1 + childPos
-        wordPattern.lastIndex = 0
-        let match: RegExpExecArray | null
-        while ((match = wordPattern.exec(childText)) !== null) {
-          const beforeChar = childText[match.index - 1]
-          const afterChar = childText[match.index + match[0].length]
-          if (/\d/.test(beforeChar) || /\d/.test(afterChar)) continue
-          if (checkWord(match[0])) continue
-          const inBlock = base - (pos + 1) + match.index
-          detections.push({
-            kind: 'spelling',
-            rule: 'spelling',
-            from: base + match.index,
-            to: base + match.index + match[0].length,
-            text: match[0],
-            message: `“${match[0]}” is not in the dictionary.`,
-            replacements: [],
-            key: '',
-            before: slice(inBlock - contextChars, inBlock),
-            after: slice(inBlock + match[0].length, inBlock + match[0].length + contextChars),
-          })
-        }
-      })
-    }
     return false
   })
 

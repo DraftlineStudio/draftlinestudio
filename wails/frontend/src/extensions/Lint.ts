@@ -37,7 +37,8 @@ export const Lint = Extension.create({
         if (issues) {
           for (const issue of issues) {
             decorations.push(Decoration.inline(pos + 1 + issue.from, pos + 1 + issue.to, {
-              class: issue.kind === 'style' ? 'style-error' : 'grammar-error',
+              class: issue.kind === 'style' ? 'style-error'
+                : issue.kind === 'spelling' ? 'spelling-error' : 'grammar-error',
               title: issue.message,
             }))
           }

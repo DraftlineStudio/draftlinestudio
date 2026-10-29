@@ -1,7 +1,6 @@
-import { describe, expect, it, vi } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import type { Character } from '../types/draftline'
 import { characterSpellingNames } from './characterSpelling'
-import { checkWord, loadDictionary, setCustomWords, setIgnoredWords } from '../services/spellCheck'
 
 const person = (overrides: Partial<Character> = {}): Character => ({
   id: 'person', name: 'Nelwin Brindle', role: 'minor', description: '', appearance: '',
@@ -34,24 +33,3 @@ describe('character spelling exceptions', () => {
   })
 })
 
-it('keeps suspected spellings flagged and removes book exceptions without removing personal words', async () => {
-  vi.stubGlobal('fetch', vi.fn(async (input: string) => ({
-    ok: true,
-    text: async () => input.endsWith('.aff') ? 'SET UTF-8\n' : input.endsWith('.dic') ? '1\nordinary\n' : '',
-  })))
-  try {
-    await loadDictionary()
-    setCustomWords(['Zelmora'])
-    setIgnoredWords(characterSpellingNames([person()]))
-    expect(checkWord('Brindle’s')).toBe(true)
-    expect(checkWord('Nell')).toBe(true)
-    expect(checkWord('Brindls')).toBe(false)
-    setIgnoredWords(characterSpellingNames([person({ detection_status: 'rejected' })]))
-    expect(checkWord('Brindle')).toBe(false)
-    expect(checkWord('Zelmora')).toBe(true)
-  } finally {
-    setIgnoredWords([])
-    setCustomWords([])
-    vi.unstubAllGlobals()
-  }
-})

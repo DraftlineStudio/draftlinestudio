@@ -14,7 +14,8 @@ import { useEditorStore } from '../../store/editorStore'
 import { useLintStore } from '../../store/lintStore'
 import { clearSpotlight, updateSpotlight } from '../../extensions/RangeSpotlight'
 import { fixChapterTypography } from '../../services/typographyFix'
-import { getDictionaryRoot, getSuggestions, normalizeCustomDictionary } from '../../services/spellCheck'
+import { getDictionaryRoot, normalizeCustomDictionary } from '../../services/dictionaryWords'
+import { SpellSuggest } from '../../../wailsjs/go/main/App'
 import {
   applyDetection, collectDetections, globalChapterIndex, isTypographyRule,
   styleFindingsFor, typographyFixableCount, type Detection,
@@ -143,7 +144,7 @@ export default function Proofread() {
     setSuggestions([])
     if (!selected || selected.kind !== 'spelling') return
     let stale = false
-    void getSuggestions(selected.text, 5).then(found => {
+    void SpellSuggest(selected.text, 5).then(found => {
       if (!stale) setSuggestions(found)
     })
     return () => {

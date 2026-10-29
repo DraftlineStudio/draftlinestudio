@@ -2,7 +2,7 @@
 
 import type { types } from '../../../../wailsjs/go/models'
 import type { AIProviderMode, AITaskRoutes } from '../../../services/aiRouting'
-import type { SpellLanguage } from '../../../services/spellCheck'
+import type { SpellLanguage } from '../../../services/dictionaryWords'
 
 export type SettingsSection = 'author' | 'application' | 'plugins' | 'ai' | 'readaloud' | 'about' | 'plugin'
 

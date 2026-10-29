@@ -12,9 +12,8 @@ import '@fontsource/merriweather/400-italic.css'
 import '@fontsource/merriweather/700-italic.css'
 import './styles/global.css'
 
-// The spell-check dictionary is loaded by the store once settings are known,
-// so the first fetch is already the writer's chosen language (see
-// appStore.loadSettings).
+// Spelling and grammar checks run in the Go lint engine, which loads the
+// writer's dictionary itself once settings are known.
 
 // Disable default browser context menu everywhere (prevents WebView inspector)
 // Custom context menus are handled by individual components

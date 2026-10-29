@@ -4,7 +4,7 @@ import { types } from '../../wailsjs/go/models'
 import type { main } from '../../wailsjs/go/models'
 import type { Section } from '../types/draftline'
 import type { AITaskRoutes } from '../services/aiRouting'
-import { setSpellLanguage, type SpellLanguage } from '../services/spellCheck'
+import type { SpellLanguage } from '../services/dictionaryWords'
 
 type RecentProject = types.RecentProject
 
@@ -251,18 +251,14 @@ export const useAppStore = create<AppStore>((set, get) => ({
     } catch {
       set({ loaded: true })
     }
-    // Kick off the dictionary load now that the language is known — this is
-    // the startup load, not just a change handler, so it runs on the failure
-    // path too (with the en_US default).
-    setSpellLanguage(get().settings.spell_language)
+    // The dictionary itself lives in the Go lint engine, which loads it for
+    // the configured language at startup and on every settings save.
   },
 
   saveSettings: (patch) => {
     // Merge into in-memory state synchronously so callers (and later saves)
     // always see the newest settings immediately.
     set({ settings: { ...get().settings, ...patch } })
-    // A language change takes effect immediately; a no-op costs nothing.
-    setSpellLanguage(get().settings.spell_language)
     // Chain the backend write. Snapshot the latest merged state INSIDE the
     // chained callback so a queued save always persists the newest values,
     // and writes are ordered — no lost update from interleaving.

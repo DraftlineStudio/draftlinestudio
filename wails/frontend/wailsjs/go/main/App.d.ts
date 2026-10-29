@@ -174,6 +174,8 @@ export function SearchStory(arg1:types.BookData,arg2:types.StorySearchRequest):P
 
 export function SetAPIKey(arg1:string):Promise<void>;
 
+export function SetLintProjectWords(arg1:Array<string>):Promise<void>;
+
 export function SetProviderKey(arg1:string,arg2:string):Promise<void>;
 
 export function SetWrapStored(arg1:string,arg2:string,arg3:types.EditionWrap,arg4:boolean):Promise<types.WrapResult>;
@@ -185,6 +187,8 @@ export function SetupCodexCLI():Promise<types.ClaudeCodeStatus>;
 export function ShowInfoDialog(arg1:string,arg2:string):Promise<void>;
 
 export function ShutdownReadAloudNative():Promise<void>;
+
+export function SpellSuggest(arg1:string,arg2:number):Promise<Array<string>>;
 
 export function SplitEntity(arg1:types.BookData,arg2:string,arg3:Array<string>,arg4:string):Promise<types.SplitEntityResult>;
 

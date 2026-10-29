@@ -6,18 +6,37 @@ import (
 	"draftline/internal/types"
 )
 
-// LintBlocks checks the submitted editor blocks against the grammar and
-// typography rules and returns issues with UTF-16 offsets into each block's
-// text exactly as it was sent.
+// LintBlocks checks the submitted editor blocks against the spelling,
+// grammar, and typography rules and returns issues with UTF-16 offsets into
+// each block's text exactly as it was sent.
 func (a *App) LintBlocks(req types.LintRequest) types.LintResponse {
 	return a.lint.LintBlocks(req)
 }
 
-// configureLint pushes the current settings into the lint engine and tells
-// open editors to re-lint when the configuration actually changed.
+// SpellSuggest returns did-you-mean candidates for a flagged word.
+func (a *App) SpellSuggest(word string, limit int) []string {
+	return a.lint.SpellSuggest(word, limit)
+}
+
+// SetLintProjectWords replaces the transient project words: confirmed
+// character names that pass the spell check without entering the writer's
+// personal dictionary.
+func (a *App) SetLintProjectWords(names []string) {
+	a.lint.SetProjectWords(names)
+}
+
+// initLint wires the engine's re-lint signal to open editors. Any change to
+// what the engine would flag reaches them as one event.
+func (a *App) initLint() {
+	a.lint.SetNotify(func(epoch int64) {
+		if a.ctx != nil {
+			runtime.EventsEmit(a.ctx, "lint:invalidated", epoch)
+		}
+	})
+}
+
+// configureLint pushes the current settings into the lint engine; the engine
+// notifies open editors itself when anything writer-visible changed.
 func (a *App) configureLint(settings types.AppSettings) {
-	epoch, changed := a.lint.Configure(settings)
-	if changed && a.ctx != nil {
-		runtime.EventsEmit(a.ctx, "lint:invalidated", epoch)
-	}
+	a.lint.Configure(settings)
 }

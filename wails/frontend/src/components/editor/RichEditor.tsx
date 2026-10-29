@@ -12,7 +12,6 @@ import Superscript from '@tiptap/extension-superscript'
 import CharacterCount from '@tiptap/extension-character-count'
 import { FontSize } from '../../extensions/FontSize'
 import { CharacterHighlight } from '../../extensions/CharacterHighlight'
-import { SpellCheck } from '../../extensions/SpellCheck'
 import { Lint, blockText } from '../../extensions/Lint'
 import { ChapterSearch } from '../../extensions/ChapterSearch'
 import { RangeSpotlight } from '../../extensions/RangeSpotlight'
@@ -24,7 +23,8 @@ import ReadAloudPlayerBar from './readaloud/ReadAloudPlayerBar'
 import ReopenButton from './readaloud/ReopenButton'
 import { useReadAloudStore } from '../../store/readAloudStore'
 import ContextMenu, { ContextMenuItem } from '../ContextMenu'
-import { checkWord, getDictionaryRoot, getImmediateSuggestions, getSuggestions, isLoaded as isSpellCheckLoaded, normalizeCustomDictionary, setCustomWords, setIgnoredWords, setSpellCheckEnabled } from '../../services/spellCheck'
+import { getDictionaryRoot, normalizeCustomDictionary } from '../../services/dictionaryWords'
+import { SetLintProjectWords, SpellSuggest } from '../../../wailsjs/go/main/App'
 import { lintBlocks, type LintIssue } from '../../services/lintClient'
 import { useLintStore } from '../../store/lintStore'
 import { fixChapterTypography } from '../../services/typographyFix'
@@ -77,18 +77,17 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
   const { settings, openSettings, saveSettings } = useAppStore(useShallow(s => ({ settings: s.settings, openSettings: s.openSettings, saveSettings: s.saveSettings })))
 
   useEffect(() => {
+    // The check toggles and word lists live in the Go lint engine, which
+    // learns about them through SaveSettings and answers with a re-lint
+    // event; this effect only heals a denormalized personal dictionary.
     const normalizedDictionary = normalizeCustomDictionary(settings.custom_dictionary)
-    setCustomWords(normalizedDictionary)
     if (
       normalizedDictionary.length !== settings.custom_dictionary.length
       || normalizedDictionary.some((word, index) => word !== settings.custom_dictionary[index])
     ) {
       void saveSettings({ custom_dictionary: normalizedDictionary })
     }
-    setSpellCheckEnabled(settings.spell_check_enabled)
-    // The grammar and style toggles live in the Go lint engine, which learns
-    // about them through SaveSettings and answers with a re-lint event.
-  }, [settings.custom_dictionary, settings.spell_check_enabled, saveSettings])
+  }, [settings.custom_dictionary, saveSettings])
 
   const handleUpdate = useCallback(
     ({ editor }: { editor: ReturnType<typeof useEditor> & { getHTML: () => string } }) => {
@@ -162,7 +161,6 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
       Subscript,
       Superscript,
       CharacterCount,
-      SpellCheck,
       Lint,
       StyleFindings.configure({ getFindings: () => styleFindingsRef.current }),
       ChapterSearch,
@@ -211,7 +209,9 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
   const confirmedCharacterNames = useMemo(() => characterSpellingNames(characters ?? []), [characters])
 
   useEffect(() => {
-    setIgnoredWords(confirmedCharacterNames)
+    // Transient project words: the engine accepts them during checks but they
+    // never enter the writer's personal dictionary.
+    void SetLintProjectWords(confirmedCharacterNames)
   }, [confirmedCharacterNames])
 
   // Compute highlighted names from raw store data (avoids infinite loop from function call in selector)
@@ -256,7 +256,23 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
     e.preventDefault()
 
     const menuState: ContextMenuState = { x: e.clientX, y: e.clientY }
-    let suggestionRequest: { word: string; wordStart: number; wordEnd: number } | null = null
+    const menuX = e.clientX
+    const menuY = e.clientY
+
+    // One async call fills a flagged word's suggestions in while the menu is
+    // open; a menu that moved or closed in the meantime stays untouched.
+    const requestSuggestions = (word: string, wordStart: number, wordEnd: number) => {
+      void SpellSuggest(word, 5).then(suggestions => {
+        setContextMenu(current => {
+          if (
+            current?.misspelledWord !== word
+            || current.wordStart !== wordStart
+            || current.wordEnd !== wordEnd
+          ) return current
+          return { ...current, suggestions, suggestionsLoading: false }
+        })
+      })
+    }
 
     // Resolve writing diagnostics under the pointer, rather than wherever the
     // keyboard selection happened to be before the context menu opened.
@@ -271,37 +287,46 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
         const nodeStart = $pos.start()
         const offsetInNode = from - nodeStart
 
-        if (settings.grammar_check_enabled || settings.style_check_enabled) {
-          const hitTest = (issues: LintIssue[]) =>
-            issues.find(issue => offsetInNode >= issue.from && offsetInNode <= issue.to)
-          const linted = useLintStore.getState().blocks
-            .find(block => block.blockFrom === nodeStart - 1 && block.text === text)
-          if (linted) {
-            const grammarIssue = hitTest(linted.issues)
-            if (grammarIssue) {
-              menuState.grammarIssue = {
-                ...grammarIssue,
-                absoluteFrom: nodeStart + grammarIssue.from,
-                absoluteTo: nodeStart + grammarIssue.to,
-              }
+        // The engine already honors the writer's toggles, so whatever the
+        // catalog holds at the clicked position is what the menu offers.
+        const applyHits = (issues: LintIssue[], into: Partial<ContextMenuState>): Partial<ContextMenuState> => {
+          const at = issues.filter(issue => offsetInNode >= issue.from && offsetInNode <= issue.to)
+          const grammarIssue = at.find(issue => issue.kind !== 'spelling')
+          if (grammarIssue) {
+            into.grammarIssue = {
+              ...grammarIssue,
+              absoluteFrom: nodeStart + grammarIssue.from,
+              absoluteTo: nodeStart + grammarIssue.to,
             }
-          } else {
-            // The chapter's first lint may still be in flight: ask for this
-            // one block and fill the open menu in when the answer lands.
-            const menuX = e.clientX
-            const menuY = e.clientY
-            void lintBlocks([{ id: 'context', text }]).then(({ results }) => {
-              const hit = hitTest(results[0]?.issues ?? [])
-              if (!hit) return
-              setContextMenu(current => {
-                if (!current || current.x !== menuX || current.y !== menuY || current.grammarIssue) return current
-                return {
-                  ...current,
-                  grammarIssue: { ...hit, absoluteFrom: nodeStart + hit.from, absoluteTo: nodeStart + hit.to },
-                }
-              })
-            })
           }
+          const spelling = at.find(issue => issue.kind === 'spelling')
+          if (spelling) {
+            into.misspelledWord = text.slice(spelling.from, spelling.to)
+            into.wordStart = nodeStart + spelling.from
+            into.wordEnd = nodeStart + spelling.to
+            into.suggestions = []
+            into.suggestionsLoading = true
+          }
+          return into
+        }
+        const linted = useLintStore.getState().blocks
+          .find(block => block.blockFrom === nodeStart - 1 && block.text === text)
+        if (linted) {
+          applyHits(linted.issues, menuState)
+        } else {
+          // The chapter's first lint may still be in flight: ask for this one
+          // block and fill the open menu in when the answer lands.
+          void lintBlocks([{ id: 'context', text }]).then(({ results }) => {
+            const updated = applyHits(results[0]?.issues ?? [], {})
+            if (!updated.grammarIssue && !updated.misspelledWord) return
+            setContextMenu(current => {
+              if (!current || current.x !== menuX || current.y !== menuY) return current
+              return { ...current, ...updated }
+            })
+            if (updated.misspelledWord && updated.wordStart != null && updated.wordEnd != null) {
+              requestSuggestions(updated.misspelledWord, updated.wordStart, updated.wordEnd)
+            }
+          })
         }
 
         if (styleFindingsRef.current.length) {
@@ -310,51 +335,13 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
           if (hit) menuState.styleFinding = hit
         }
 
-        if (settings.spell_check_enabled && isSpellCheckLoaded()) {
-          let wordStart = offsetInNode
-          let wordEnd = offsetInNode
-
-          const isWordCharacter = (character: string) => /[A-Za-z0-9'’‘ʼ＇]/.test(character)
-          while (wordStart > 0 && isWordCharacter(text[wordStart - 1])) wordStart--
-          while (wordEnd < text.length && isWordCharacter(text[wordEnd])) wordEnd++
-
-          if (wordStart < wordEnd) {
-            const word = text.substring(wordStart, wordEnd)
-
-            if (word.length >= 2 && !checkWord(word)) {
-              menuState.misspelledWord = word
-              menuState.wordStart = nodeStart + wordStart
-              menuState.wordEnd = nodeStart + wordEnd
-              menuState.suggestions = getImmediateSuggestions(word, 5)
-              menuState.suggestionsLoading = true
-              suggestionRequest = {
-                word,
-                wordStart: menuState.wordStart,
-                wordEnd: menuState.wordEnd,
-              }
-            }
-          }
-        }
       }
     }
 
     setContextMenu(menuState)
 
-    // Broad typo-js suggestions run in a worker so they cannot block the menu.
-    if (suggestionRequest) {
-      const request = suggestionRequest
-      window.setTimeout(() => {
-        void getSuggestions(request.word, 5).then(suggestions => {
-          setContextMenu(current => {
-            if (
-              current?.misspelledWord !== request.word
-              || current.wordStart !== request.wordStart
-              || current.wordEnd !== request.wordEnd
-            ) return current
-            return { ...current, suggestions, suggestionsLoading: false }
-          })
-        })
-      }, 0)
+    if (menuState.misspelledWord && menuState.wordStart != null && menuState.wordEnd != null) {
+      requestSuggestions(menuState.misspelledWord, menuState.wordStart, menuState.wordEnd)
     }
   }
 
@@ -454,8 +441,9 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
     )
     if (alreadyAdded) return
 
+    // Saving reconfigures the Go lint engine, which answers with the re-lint
+    // event that clears the word's underline and its sidebar entry together.
     const customDictionary = normalizeCustomDictionary([...currentDictionary, normalized])
-    setCustomWords(customDictionary)
     await saveSettings({ custom_dictionary: customDictionary })
   }
 

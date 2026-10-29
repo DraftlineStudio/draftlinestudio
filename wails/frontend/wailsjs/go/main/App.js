@@ -342,6 +342,10 @@ export function SetAPIKey(arg1) {
   return window['go']['main']['App']['SetAPIKey'](arg1);
 }
 
+export function SetLintProjectWords(arg1) {
+  return window['go']['main']['App']['SetLintProjectWords'](arg1);
+}
+
 export function SetProviderKey(arg1, arg2) {
   return window['go']['main']['App']['SetProviderKey'](arg1, arg2);
 }
@@ -364,6 +368,10 @@ export function ShowInfoDialog(arg1, arg2) {
 
 export function ShutdownReadAloudNative() {
   return window['go']['main']['App']['ShutdownReadAloudNative']();
+}
+
+export function SpellSuggest(arg1, arg2) {
+  return window['go']['main']['App']['SpellSuggest'](arg1, arg2);
 }
 
 export function SplitEntity(arg1, arg2, arg3, arg4) {

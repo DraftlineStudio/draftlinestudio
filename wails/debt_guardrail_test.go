@@ -117,6 +117,14 @@ func countLines(path string) (int, error) {
 func TestNoProseDocumentsInsideGoPackages(t *testing.T) {
 	allowed := map[string]bool{
 		"internal/export/fonts/SOURCES.md": true,
+		// SCOWL licence and attribution texts accompany the embedded
+		// dictionaries they cover, like the font licences; the supplement is
+		// word-list data, not prose.
+		"internal/speller/data/README-SCOWL-en_US.txt": true,
+		"internal/speller/data/README-SCOWL-en_GB.txt": true,
+		"internal/speller/data/README-SCOWL-en_CA.txt": true,
+		"internal/speller/data/README-SCOWL-en_AU.txt": true,
+		"internal/speller/data/en-supplement.txt":      true,
 	}
 	for _, root := range []string{"internal", "cmd"} {
 		// cmd/ comes and goes with the diagnostic commands; a missing root is
