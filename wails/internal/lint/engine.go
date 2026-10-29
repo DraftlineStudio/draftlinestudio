@@ -2,6 +2,7 @@ package lint
 
 import (
 	"fmt"
+	"runtime/debug"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -89,9 +90,11 @@ func (e *Engine) Configure(settings types.AppSettings) {
 	e.spellEnabled = settings.SpellCheckEnabled
 	e.language = settings.SpellLanguage
 	e.customWords = custom
+	freed := false
 	if !e.spellEnabled {
 		// Freed, not idled: the expanded word set is the largest allocation
 		// this engine owns, and off means off.
+		freed = e.dict != nil
 		e.dict = nil
 		e.loading = false
 		e.loadGen++
@@ -99,6 +102,9 @@ func (e *Engine) Configure(settings types.AppSettings) {
 		e.startLoadLocked()
 	}
 	e.mu.Unlock()
+	if freed {
+		go debug.FreeOSMemory()
+	}
 
 	if changed {
 		e.bump()
@@ -146,6 +152,9 @@ func (e *Engine) startLoadLocked() {
 	e.loading = true
 	language := e.language
 	go func() {
+		// Expansion churns through far more heap than the dictionary keeps;
+		// hand that slack back to the OS instead of letting it sit as RSS.
+		defer debug.FreeOSMemory()
 		dict, err := speller.Load(language)
 		bundled := speller.LoadSupplement()
 		e.mu.Lock()

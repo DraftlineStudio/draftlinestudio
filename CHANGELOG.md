@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02780] - 2026-10-29
+
+### Changed
+- Reduced the memory the desktop engine holds after loading the spelling dictionary.
+
 ## [1.0.02779] - 2026-10-29
 
 ### Changed
