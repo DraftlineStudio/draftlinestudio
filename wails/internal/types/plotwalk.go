@@ -1,5 +1,16 @@
 package types
 
+// PlotwalkData is the persisted fact ledger: every chapter's atomic facts in
+// source order, the central dataset inspections and panels read instead of
+// rescanning prose. It is rebuildable; chapters whose text, cast, and known
+// places are unchanged keep their prior facts.
+type PlotwalkData struct {
+	Engine        string         `json:"engine"`
+	Version       int            `json:"version"`
+	ChapterHashes map[int]string `json:"chapter_hashes"`
+	Facts         []Fact         `json:"facts"`
+}
+
 // Fact is one provable atomic statement about one sentence of a chapter's
 // analysis plaintext: a presence change, a spoken line, a stated attribute,
 // a time reference. Offsets are byte offsets into the stripped chapter text

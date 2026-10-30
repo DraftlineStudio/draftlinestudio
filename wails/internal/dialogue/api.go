@@ -1,5 +1,7 @@
 package dialogue
 
+import "draftline/internal/types"
+
 // The exported sentence-level surface of this package, consumed by the
 // plotwalk fact ledger. It wraps the internals that Analyze folds into
 // chapter spans, so attribution logic exists exactly once.
@@ -30,6 +32,16 @@ type SentenceResult struct {
 
 	// Unquoted is the sentence's text outside quotation, joined.
 	Unquoted string
+}
+
+// ConfirmedRoster is the book's attribution cast — the same roster the
+// dialogue layer itself uses — for callers building on the same attribution.
+func ConfirmedRoster(book *types.BookData) []RosterEntry {
+	var entries []RosterEntry
+	for _, character := range confirmedRoster(book) {
+		entries = append(entries, character.entry)
+	}
+	return entries
 }
 
 // AttributeChapter segments chapter plaintext and attributes every sentence.

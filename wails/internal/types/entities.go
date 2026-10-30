@@ -104,6 +104,10 @@ type AnalysisData struct {
 	// Style stores located style findings and the author's dismissals.
 	Style *StyleData `json:"style,omitempty"`
 
+	// Plotwalk stores the fact ledger: per-sentence atomic facts every
+	// inspection and panel reads instead of rescanning prose.
+	Plotwalk *PlotwalkData `json:"plotwalk,omitempty"`
+
 	// Future analysis types can be added here:
 	// PlotAnalysis     *PlotAnalysisData    `json:"plot_analysis,omitempty"`
 	// ThemeAnalysis    *ThemeAnalysisData   `json:"theme_analysis,omitempty"`

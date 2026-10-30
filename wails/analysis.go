@@ -6,6 +6,7 @@ import (
 
 	"draftline/internal/dialogue"
 	"draftline/internal/indexing"
+	"draftline/internal/plotwalk"
 	"draftline/internal/styleinspect"
 	"draftline/internal/types"
 
@@ -63,6 +64,11 @@ func (a *App) AnalyzeBook(bookData types.BookData) types.FullAnalysisResult {
 		Current: chapterCount, Total: chapterCount, Percent: 92,
 	})
 	bookData.Analysis.Dialogue = dialogue.Analyze(&bookData, indexing.AllChapters(&bookData), indexing.ShouldAnalyzeChapter)
+	a.emitAnalysisProgress(types.StoryAnalysisProgress{
+		Phase: "plotwalk", Message: "Building the fact ledger",
+		Current: chapterCount, Total: chapterCount, Percent: 94,
+	})
+	bookData.Analysis.Plotwalk = plotwalk.Analyze(&bookData, indexing.AllChapters(&bookData), indexing.ShouldAnalyzeChapter)
 	a.emitAnalysisProgress(types.StoryAnalysisProgress{
 		Phase: "style", Message: "Reading for style",
 		Current: chapterCount, Total: chapterCount, Percent: 96,
