@@ -1,15 +1,14 @@
 package plotwalk
 
 import (
-	"strings"
-
-	prose "github.com/jdkato/prose/v3"
+	"draftline/internal/lingua"
 )
 
-// The prose/v3 named-entity layer, computed once per chapter on first use.
-// It labels capitalized spans PERSON or non-person (places, organizations),
-// which the proper-noun producers use as a judge: the pattern finds the
-// candidate, the model vetoes people and endorses places.
+// The linguistic layer, read from the shared lingua parse once per chapter on
+// first use. Entity spans label capitalized runs PERSON or non-person, which
+// the proper-noun producers use as a judge: the pattern finds the candidate,
+// the model vetoes people and endorses places. POS tokens drive the focus
+// thread and fragment detection.
 
 type nerSpan struct {
 	start, end int
@@ -22,25 +21,20 @@ type taggedToken struct {
 	start, end int
 }
 
-// linguistics parses the chapter once, keeping both the entity spans and the
-// POS-tagged tokens bucketed per sentence.
+// linguistics reads the chapter's shared lingua parse once, keeping the
+// entity spans and the POS-tagged tokens bucketed per sentence.
 func (c *chapterContext) linguistics() {
 	if c.nerReady {
 		return
 	}
 	c.nerReady = true
-	doc, err := prose.NewDocument(c.input.Text, prose.WithSegmentation(false))
-	if err != nil {
-		// Extraction stays safe without the model; proper-noun facts just
-		// keep their pattern-level confidence and the focus thread stays off.
-		return
-	}
-	for _, entity := range doc.Entities() {
-		c.ner = append(c.ner, nerSpan{start: entity.Start, end: entity.End(), person: strings.ToUpper(entity.Label) == "PERSON"})
+	parsed := lingua.Chapter(c.input.Text)
+	for _, span := range parsed.Spans {
+		c.ner = append(c.ner, nerSpan{start: span.Start, end: span.End, person: span.Person()})
 	}
 	c.tokensBySent = make([][]taggedToken, len(c.sents))
 	si := 0
-	for _, tok := range doc.Tokens() {
+	for _, tok := range parsed.Tokens {
 		for si < len(c.sents) && tok.Start >= c.sents[si].End {
 			si++
 		}
@@ -50,7 +44,7 @@ func (c *chapterContext) linguistics() {
 		if tok.Start < c.sents[si].Start {
 			continue
 		}
-		c.tokensBySent[si] = append(c.tokensBySent[si], taggedToken{text: tok.Text, tag: tok.Tag, start: tok.Start, end: tok.End()})
+		c.tokensBySent[si] = append(c.tokensBySent[si], taggedToken{text: tok.Text, tag: tok.Tag, start: tok.Start, end: tok.End})
 	}
 }
 

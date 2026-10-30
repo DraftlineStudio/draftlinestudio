@@ -6,30 +6,6 @@ import (
 	"time"
 )
 
-func TestLinguisticBatchesRespectMemoryBoundaryWithoutLosingChapters(t *testing.T) {
-	chapters := []string{
-		string(make([]byte, 6)),
-		string(make([]byte, 6)),
-		string(make([]byte, 3)),
-		string(make([]byte, 20)), // Oversized input remains one intact batch.
-	}
-	batches := linguisticBatches(chapters, AnalysisPoolOptions{Workers: 4, MaxBatchBytes: 10})
-	want := []linguisticBatch{
-		{start: 0, end: 1, bytes: 6},
-		{start: 1, end: 2, bytes: 6},
-		{start: 2, end: 3, bytes: 3},
-		{start: 3, end: 4, bytes: 20},
-	}
-	if len(batches) != len(want) {
-		t.Fatalf("got batches %+v, want %+v", batches, want)
-	}
-	for i := range want {
-		if batches[i] != want[i] {
-			t.Fatalf("batch %d = %+v, want %+v", i, batches[i], want[i])
-		}
-	}
-}
-
 func TestAnalysisMemoryGateBoundsConcurrentPayload(t *testing.T) {
 	const (
 		capacity = 10
