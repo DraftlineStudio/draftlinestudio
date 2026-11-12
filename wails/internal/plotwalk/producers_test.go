@@ -607,6 +607,63 @@ func TestGuessRosterJoinsFullNames(t *testing.T) {
 	}
 }
 
+func TestPOVFirstPersonMeasured(t *testing.T) {
+	text := "I crossed the yard before the bells rang. My boots sank in the mud, and nobody saw me leave."
+	facts := factsOfType(extract(t, text), "pov.first-person")
+	if len(facts) != 1 || facts[0].Object != "3" {
+		t.Fatalf("first-person measurement: %+v", facts)
+	}
+}
+
+func TestPOVIgnoresQuotedFirstPerson(t *testing.T) {
+	text := "“I saw it, and I know what I saw,” Mara said. Mara left the yard."
+	if facts := factsOfType(extract(t, text), "pov.first-person"); len(facts) != 0 {
+		t.Fatalf("dialogue first person counted as narration: %+v", facts)
+	}
+}
+
+func TestNarratorSelfIntroduction(t *testing.T) {
+	text := "Call me Wren. I kept to the fence line all morning, and my feet ached before noon."
+	facts := extract(t, text)
+	evidence := factsOfType(facts, "narrator.evidence")
+	if len(evidence) != 1 || evidence[0].Object != "Wren" || evidence[0].Qualifier != "self-introduction" {
+		t.Fatalf("self-introduction evidence: %+v", evidence)
+	}
+	if name, ok := SuggestNarrator(facts); !ok || name != "Wren" {
+		t.Fatalf("suggested narrator: %q %v", name, ok)
+	}
+}
+
+func TestNarratorVocativeEvidence(t *testing.T) {
+	text := "“You're doing that thing again, Quill,” Mara said, watching me squirm. I said nothing and kept my eyes on the floor."
+	facts := extract(t, text)
+	evidence := factsOfType(facts, "narrator.evidence")
+	if len(evidence) != 1 || evidence[0].Object != "Quill" || evidence[0].Qualifier != "vocative" {
+		t.Fatalf("vocative evidence: %+v", evidence)
+	}
+}
+
+func TestSuggestNarratorRefusesConflict(t *testing.T) {
+	text := "Call me Wren. My name is Sable. I walked all morning and my feet ached before noon."
+	if name, ok := SuggestNarrator(extract(t, text)); ok {
+		t.Fatalf("conflicting evidence still suggested %q", name)
+	}
+}
+
+func TestNarratorPresencePerScene(t *testing.T) {
+	text := "I waited by the kiln until my hands went numb. The night felt long to me.\n\n* * *\n\nI walked home alone."
+	facts := ExtractChapter(ChapterInput{Text: text, Narrator: "Wren"}, testRoster())
+	presence := 0
+	for _, fact := range factsOfType(facts, "presence.mention") {
+		if fact.Qualifier == "first-person" && firstSubject(fact) == "Wren" {
+			presence++
+		}
+	}
+	if presence != 2 {
+		t.Fatalf("want narrator presence in both scenes, got %d: %+v", presence, facts)
+	}
+}
+
 func TestPlaceContext(t *testing.T) {
 	cases := []struct {
 		text string

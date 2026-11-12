@@ -19,12 +19,15 @@ const Engine = "plotwalk-v1"
 // everything but Text zero. KnownPlaces are proper place names proven
 // outside this chapter (the book-level canon) that the location pass may
 // resolve references against.
+// Narrator is the display name of the character telling a first-person
+// chapter, assigned by the writer; empty when unassigned or third person.
 type ChapterInput struct {
 	Text         string
 	ChapterIndex int
 	Section      string
 	SectionIndex int
 	KnownPlaces  []string
+	Narrator     string
 }
 
 // chapterContext is everything the producers share for one chapter.
@@ -65,6 +68,7 @@ func ExtractChapter(input ChapterInput, roster []dialogue.RosterEntry) []types.F
 	facts = append(facts, attributeFacts(ctx)...)
 	facts = append(facts, dialectFacts(ctx)...)
 	facts = append(facts, knowledgeFacts(ctx)...)
+	facts = append(facts, povFacts(ctx)...)
 	sort.SliceStable(facts, func(i, j int) bool {
 		if facts[i].StartOffset != facts[j].StartOffset {
 			return facts[i].StartOffset < facts[j].StartOffset
@@ -157,13 +161,13 @@ func (c *chapterContext) quoted(sentIdx, start, end int) bool {
 
 // CacheKey is the per-chapter cache key: text plus everything extraction
 // depends on, the same pattern as the dialogue and style layers.
-func CacheKey(text string, roster []dialogue.RosterEntry, knownPlaces []string) string {
+func CacheKey(text string, roster []dialogue.RosterEntry, knownPlaces []string, narrator string) string {
 	hasher := sha256.New()
 	fmt.Fprintf(hasher, "%s\x00", Engine)
 	for _, entry := range roster {
 		fmt.Fprintf(hasher, "%s\x00%s\x00%s\x1f", entry.Key, entry.Name, strings.Join(entry.Aliases, "\x01"))
 	}
-	fmt.Fprintf(hasher, "\x00%s\x00%s", strings.Join(knownPlaces, "\x01"), text)
+	fmt.Fprintf(hasher, "\x00%s\x00%s\x00%s", strings.Join(knownPlaces, "\x01"), narrator, text)
 	return hex.EncodeToString(hasher.Sum(nil))
 }
 

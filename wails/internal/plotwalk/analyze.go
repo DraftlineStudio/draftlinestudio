@@ -40,16 +40,36 @@ func Analyze(book *types.BookData, chapters []types.ChapterItem, shouldAnalyze f
 		if strings.TrimSpace(text) == "" {
 			continue
 		}
-		key := CacheKey(text, roster, knownPlaces)
+		narrator := NarratorName(book, chapter.ID)
+		key := CacheKey(text, roster, knownPlaces, narrator)
 		result.ChapterHashes[index] = key
 		if prior != nil && prior.ChapterHashes[index] == key {
 			result.Facts = append(result.Facts, priorByChapter[index]...)
 			continue
 		}
-		input := ChapterInput{Text: text, ChapterIndex: index, KnownPlaces: knownPlaces}
+		input := ChapterInput{Text: text, ChapterIndex: index, KnownPlaces: knownPlaces, Narrator: narrator}
 		result.Facts = append(result.Facts, ExtractChapter(input, roster)...)
 	}
+	result.SuggestedNarrator, _ = SuggestNarrator(result.Facts)
 	return result
+}
+
+// NarratorName resolves the assigned narrator's display name for a chapter:
+// the chapter override when one exists, else the book-level assignment.
+func NarratorName(book *types.BookData, chapterID string) string {
+	id := book.StoryBible.NarratorCharacterID
+	if override, ok := book.StoryBible.ChapterNarrators[chapterID]; ok {
+		id = override
+	}
+	if id == "" {
+		return ""
+	}
+	for _, character := range book.StoryBible.Characters {
+		if character.ID == id {
+			return strings.TrimSpace(character.Name)
+		}
+	}
+	return ""
 }
 
 // knownPlaces is the book-level place canon: names and aliases of entities

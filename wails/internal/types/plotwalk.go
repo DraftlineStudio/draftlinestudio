@@ -9,6 +9,11 @@ type PlotwalkData struct {
 	Version       int            `json:"version"`
 	ChapterHashes map[int]string `json:"chapter_hashes"`
 	Facts         []Fact         `json:"facts"`
+
+	// SuggestedNarrator is the one name the narrator-evidence facts agree
+	// on in a first-person book, for the codex to offer; empty when the
+	// evidence is absent or conflicting.
+	SuggestedNarrator string `json:"suggested_narrator,omitempty"`
 }
 
 // Fact is one provable atomic statement about one sentence of a chapter's

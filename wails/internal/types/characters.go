@@ -28,4 +28,10 @@ type StoryBible struct {
 	Characters []Character `json:"characters"`
 	PlotNotes  string      `json:"plot_notes"`
 	Timeline   string      `json:"timeline"`
+
+	// NarratorCharacterID names the character telling a first-person story,
+	// so analysis can credit narration's "I" to them. ChapterNarrators
+	// overrides it per chapter ID for multi-POV books.
+	NarratorCharacterID string            `json:"narrator_character_id,omitempty"`
+	ChapterNarrators    map[string]string `json:"chapter_narrators,omitempty"`
 }

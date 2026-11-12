@@ -85,17 +85,20 @@ func TestFactsAreSourceOrdered(t *testing.T) {
 
 func TestCacheKeyChangesWithRosterAndEngine(t *testing.T) {
 	text := "Mara waited."
-	base := CacheKey(text, testRoster(), nil)
-	if base == CacheKey(text, testRoster()[:2], nil) {
+	base := CacheKey(text, testRoster(), nil, "")
+	if base == CacheKey(text, testRoster()[:2], nil, "") {
 		t.Fatal("cache key ignores the roster")
 	}
-	if base == CacheKey(text+" Quill waited too.", testRoster(), nil) {
+	if base == CacheKey(text+" Quill waited too.", testRoster(), nil, "") {
 		t.Fatal("cache key ignores the text")
 	}
-	if base == CacheKey(text, testRoster(), []string{"RocBar"}) {
+	if base == CacheKey(text, testRoster(), []string{"RocBar"}, "") {
 		t.Fatal("cache key ignores known places")
 	}
-	if base != CacheKey(text, testRoster(), nil) {
+	if base == CacheKey(text, testRoster(), nil, "Wren") {
+		t.Fatal("cache key ignores the narrator")
+	}
+	if base != CacheKey(text, testRoster(), nil, "") {
 		t.Fatal("cache key is not deterministic")
 	}
 }

@@ -96,6 +96,10 @@ func IndexBookWithOptions(book *types.BookData, pool AnalysisPoolOptions) types.
 		}
 	}
 
+	// An assigned first-person narrator earns mentions from narration's "I",
+	// so scenes, counts, and relationships see them like any named character.
+	synthesizeNarratorMentions(book, chapterTexts)
+
 	// Entity IDs (entity-N) are positional and get reassigned on every
 	// re-index, so any prior relationship graph now references stale/dangling
 	// entity IDs. Invalidate it (matching merge/split behavior) so stale edges
