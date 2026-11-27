@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02801] - 2026-11-27
+
+### Changed
+- Every character card now offers the set as narrator control, not only in books detected as first-person.
+
 ## [1.1.02800] - 2026-11-27
 
 ### Added

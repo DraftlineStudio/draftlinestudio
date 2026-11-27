@@ -149,10 +149,6 @@ export default function CharactersView() {
   }
 
   const narratorId = book?.story_bible?.narrator_character_id ?? ''
-  const readsFirstPerson = useMemo(
-    () => (book?.analysis?.plotwalk?.facts ?? []).some(f => f.type === 'pov.first-person'),
-    [book],
-  )
 
   const pickRow = (id: string) => {
     setSelectedId(id)
@@ -401,7 +397,6 @@ export default function CharactersView() {
                 onDelete={() => { deleteCharacter(selected.id); setSelectedId(null) }}
                 onJump={jumpToChapter}
                 narratorId={narratorId}
-                showNarratorControl={readsFirstPerson || narratorId !== ''}
                 onSetNarrator={id => void assignNarrator(id)}
                 onClearNarrator={() => void clearNarrator()}
               />

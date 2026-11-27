@@ -28,7 +28,7 @@ function mentionExcerpt(book: BookData, m: MentionRecord): string {
   return `${start > 0 ? '…' : ''}${text.slice(start, end).trim()}${end < text.length ? '…' : ''}`
 }
 
-export default function DetailPane({ book, char, charMap, relationships, events, entityBacked, onSelect, onEdit, onConfirm, onSplit, onMerge, onDelete, onJump, narratorId, showNarratorControl, onSetNarrator, onClearNarrator }: {
+export default function DetailPane({ book, char, charMap, relationships, events, entityBacked, onSelect, onEdit, onConfirm, onSplit, onMerge, onDelete, onJump, narratorId, onSetNarrator, onClearNarrator }: {
   book: BookData
   char: Character
   charMap: Map<string, Character>
@@ -43,7 +43,6 @@ export default function DetailPane({ book, char, charMap, relationships, events,
   onDelete: () => void
   onJump: (chapterIndex: number) => void
   narratorId: string
-  showNarratorControl: boolean
   onSetNarrator: (id: string) => void
   onClearNarrator: () => void
 }) {
@@ -118,11 +117,11 @@ export default function DetailPane({ book, char, charMap, relationships, events,
           Narrator — “I” in the narration is credited to {char.name}.
           <button className="ai-link-btn" onClick={onClearNarrator}>Clear</button>
         </div>
-      ) : showNarratorControl ? (
+      ) : (
         <div className="chars-pane-meta chars-narrator-meta">
-          <button className="ai-link-btn" onClick={() => onSetNarrator(char.id)}>Set as narrator</button>
+          <button className="ai-link-btn" title="Credit first-person narration to this character" onClick={() => onSetNarrator(char.id)}>Set as narrator</button>
         </div>
-      ) : null}
+      )}
 
       {char.detection_status === 'review' && (
         <div className="chars-review-callout">
