@@ -749,3 +749,28 @@ func TestRecalledSpeechPlacesNobody(t *testing.T) {
 		}
 	}
 }
+
+func TestRememberedMovementPlacesNobody(t *testing.T) {
+	text := "Years before, Keller had walked into this same room. Mara had left the folder on the desk and had returned her calls twice."
+	facts := extract(t, text)
+	for _, fact := range facts {
+		if fact.Type == "presence.enter" || fact.Type == "presence.exit" {
+			t.Fatalf("remembered or transitive movement created %s: %+v", fact.Type, fact)
+		}
+	}
+}
+
+func TestPeriodFormRememberedTagIsRecalled(t *testing.T) {
+	text := "Mara watched the road.\n\n“Walk away from it.” Keller had said that twice in one winter.\n\n“You were there,” Mara said."
+	facts := extract(t, text)
+	for _, fact := range factsOfType(facts, "speech.line") {
+		if firstSubject(fact) == "Keller" && fact.Object != "recalled" {
+			t.Fatalf("period-form remembered tag not recalled: %+v", fact)
+		}
+	}
+	for _, fact := range factsOfType(facts, "presence.mention") {
+		if firstSubject(fact) == "Keller" && fact.Qualifier == "speaker" {
+			t.Fatalf("remembered speaker credited presence: %+v", fact)
+		}
+	}
+}

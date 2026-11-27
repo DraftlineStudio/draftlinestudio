@@ -2,6 +2,13 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02814] - 2026-11-27
+
+### Fixed
+- Narration about the past, like someone who had walked in years before or had left a folder on the desk, no longer places that person in the live scene.
+- A remembered line whose quote closes before the tag is now treated as memory instead of a live turn.
+- A she said or he said line now resolves whenever every other named character is ruled out, not only in two character scenes.
+
 ## [1.1.02813] - 2026-11-27
 
 ### Fixed

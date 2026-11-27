@@ -24,7 +24,7 @@ var (
 
 	// "left" alone is too ambiguous (left hand, turned left); it only reads
 	// as an exit with a departure object.
-	exitCueRe = regexp.MustCompile(`(?i)\b(depart(?:ed|s|ing)?|exit(?:ed|s|ing)?|escap(?:ed|es|ing)|fled|storm(?:ed|s|ing)\s+(?:out|off)|walk(?:ed|s|ing)\s+(?:out|away|off)|slipp?(?:ed|ing)\s+(?:out|away)|left\s+(?:the|for|them|him|her|without))\b`)
+	exitCueRe = regexp.MustCompile(`(?i)\b(depart(?:ed|s|ing)?|exit(?:ed|s|ing)?|escap(?:ed|es|ing)|fled|storm(?:ed|s|ing)\s+(?:out|off)|walk(?:ed|s|ing)\s+(?:out|away|off)|slipp?(?:ed|ing)\s+(?:out|away)|left\s+(?:(?:the\s+)?` + placeNouns + `|for|them|him|her|without))\b`)
 
 	clockRe   = regexp.MustCompile(`\b(\d{1,2}):(\d{2})(?:\s*([ap])\.?\s*m\.?)?\b`)
 	daypartRe = regexp.MustCompile(`(?i)\b(morning|afternoon|evening|night|midnight|noon|dawn|dusk|sunrise|sunset|tonight|today|tomorrow|yesterday)\b`)

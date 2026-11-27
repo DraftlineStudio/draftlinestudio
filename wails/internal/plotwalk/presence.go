@@ -27,7 +27,7 @@ func presenceFacts(ctx *chapterContext) []types.Fact {
 		enterCue := [2]int{-1, -1}
 		exitCue := [2]int{-1, -1}
 		if isNarration {
-			if loc := transitionCueRe.FindStringIndex(sent.Text); loc != nil {
+			if loc := transitionCueRe.FindStringIndex(sent.Text); loc != nil && !transitiveObjectCue(sent.Text, loc) {
 				enterCue = [2]int{loc[0], loc[1]}
 			}
 			if loc := exitCueRe.FindStringIndex(sent.Text); loc != nil {
@@ -44,11 +44,14 @@ func presenceFacts(ctx *chapterContext) []types.Fact {
 			start, end := sent.Start+mention.Start, sent.Start+mention.End
 			possessive := strings.HasPrefix(sent.Text[mention.End:], "'s") || strings.HasPrefix(sent.Text[mention.End:], "’s")
 
+			// A subject in remembered time ("Marsh had walked in years
+			// before") moves nobody through the live scene.
+			remembered := pluperfectAfterMention(sent.Text, mention.End)
 			switch {
-			case enterCue[0] >= 0 && mention.End <= enterCue[0] && !possessive:
+			case enterCue[0] >= 0 && mention.End <= enterCue[0] && !possessive && !remembered:
 				facts = append(facts, ctx.fact("presence.enter", i, start, end, []string{mention.Key}, "", "", "lexicon:transition", .85))
 				seen[mention.Key] = true
-			case exitCue[0] >= 0 && mention.End <= exitCue[0] && !possessive:
+			case exitCue[0] >= 0 && mention.End <= exitCue[0] && !possessive && !remembered:
 				facts = append(facts, ctx.fact("presence.exit", i, start, end, []string{mention.Key}, "", "", "lexicon:exit", .8))
 				delete(seen, mention.Key)
 			case !seen[mention.Key]:
@@ -71,4 +74,38 @@ func presenceFacts(ctx *chapterContext) []types.Fact {
 		}
 	}
 	return facts
+}
+
+// pluperfectAfterMention reports whether a mention's clause continues in
+// remembered or conditional time ("Marsh had walked in", "Pike would return").
+func pluperfectAfterMention(text string, after int) bool {
+	words := strings.Fields(text[after:])
+	for i, word := range words {
+		if i >= 2 {
+			break
+		}
+		switch strings.ToLower(strings.Trim(word, ".,;:!?\u2019'")) {
+		case "had", "would":
+			return true
+		}
+	}
+	return false
+}
+
+// transitiveObjectCue rejects return/join cues aimed at an object rather
+// than the scene: "returned her calls" moves nobody into the room.
+func transitiveObjectCue(text string, cue []int) bool {
+	verb := strings.ToLower(text[cue[0]:cue[1]])
+	if !strings.HasPrefix(verb, "return") && !strings.HasPrefix(verb, "join") {
+		return false
+	}
+	words := strings.Fields(text[cue[1]:])
+	if len(words) == 0 {
+		return false
+	}
+	switch strings.ToLower(strings.Trim(words[0], ".,;:!?")) {
+	case "his", "her", "their", "my", "your":
+		return true
+	}
+	return false
 }

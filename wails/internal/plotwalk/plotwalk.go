@@ -128,6 +128,8 @@ func newChapterContext(input ChapterInput, roster []dialogue.RosterEntry) *chapt
 			ctx.recalled[i] = true
 		case sent.Tier == "pretag" && i > 0 && sents[i-1].Kind == "narration" && pluperfectRe.MatchString(sents[i-1].Text):
 			ctx.recalled[i] = true
+		case sent.Tier == "adjacent-tag" && blockHasRecalledTag(sents, i):
+			ctx.recalled[i] = true
 		default:
 			for j := i - 1; j >= 0; j-- {
 				if sents[j].Kind == "narration" {
@@ -143,6 +145,18 @@ func newChapterContext(input ChapterInput, roster []dialogue.RosterEntry) *chapt
 		}
 	}
 	return ctx
+}
+
+// blockHasRecalledTag reports whether any narration sentence in the same
+// paragraph carries a remembered tag ("Marsh had said that twice"), which
+// makes an adjacent-tag quote remembered speech.
+func blockHasRecalledTag(sents []dialogue.SentenceResult, i int) bool {
+	for j := range sents {
+		if sents[j].Block == sents[i].Block && sents[j].Kind == "narration" && recalledTagRe.MatchString(sents[j].Text) {
+			return true
+		}
+	}
+	return false
 }
 
 // recalledTagRe spots a pluperfect or conditional dialogue tag ("had said",

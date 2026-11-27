@@ -349,3 +349,19 @@ func TestChapterRosterNarrowsSharedNamesToThoseNamedHere(t *testing.T) {
 		}
 	}
 }
+
+func TestEliminationBindsInLargerCastWhenOneRemains(t *testing.T) {
+	roster := []RosterEntry{
+		{Key: "corman", Name: "Corman"}, {Key: "varga", Name: "Varga"},
+		{Key: "marsh", Name: "Marsh"}, {Key: "pike", Name: "Pike"},
+	}
+	text := "Corman narrowed her eyes at the door. Varga rubbed his jaw. Marsh lowered her gaze. Pike cleared his throat.\n\n“Enough,” she said."
+	for _, result := range AttributeChapter(text, roster) {
+		if strings.Contains(result.Text, "Enough") && result.Tier == "tag" && result.Speaker != "corman" && result.Speaker != "marsh" {
+			t.Fatalf("elimination bound the wrong speaker: %+v", result)
+		}
+		if strings.Contains(result.Text, "Enough") && result.Tier == "tag" {
+			t.Fatalf("two she-candidates must not bind at tag strength: %+v", result)
+		}
+	}
+}

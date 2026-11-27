@@ -406,6 +406,7 @@ export function attributeSpeakers(
   // the same paragraph. The tag itself remains narration and keeps the
   // narrator voice.
   const adjacentSpanSpeakers = new Map<number, SpeakerKey>()
+  const adjacentSpanMemory = new Set<number>()
   const conflictedSpans = new Set<number>()
   const anchorSpan = (spanId: number | null, speaker: SpeakerKey) => {
     if (spanId === null || conflictedSpans.has(spanId)) return
@@ -454,6 +455,12 @@ export function attributeSpeakers(
     if (!speaker) continue
     anchorSpan(previous, speaker)
     anchorSpan(next, speaker)
+    if (PAST_TAG_RE.test(sentences[i].text)) {
+      // "Walk away." Marsh had said that twice. — the anchored quote is
+      // remembered speech, not a live turn (sync with Go).
+      if (previous !== null && previous >= 0) adjacentSpanMemory.add(previous)
+      if (next !== null && next >= 0) adjacentSpanMemory.add(next)
+    }
     if (pronoun) bumpEvidence(speaker, pronoun)
   }
 
@@ -532,12 +539,18 @@ export function attributeSpeakers(
           // they've spoken).
           let best: SpeakerKey | null = null
           let bestCount = 0
+          let tied = false
           for (const [key, evidence] of genderEvidence) {
-            if (evidenceSupports(evidence, pronoun) && evidence[pronoun] > bestCount) {
+            if (!evidenceSupports(evidence, pronoun)) continue
+            if (evidence[pronoun] > bestCount) {
               best = key
               bestCount = evidence[pronoun]
+              tied = false
+            } else if (evidence[pronoun] === bestCount) {
+              tied = true
             }
           }
+          if (tied) best = null
           if (best) {
             speaker = best
             confidence = 'tag'
@@ -555,17 +568,17 @@ export function attributeSpeakers(
     //     cannot be the character the ledger establishes as she — so it is
     //     the other one. Binds only with exactly two castable characters and
     //     a strict contradiction, never on absent evidence.
-    if (!speaker && pronoun && roster.length === 2) {
-      let excluded: SpeakerKey | null = null
-      let remaining: SpeakerKey | null = null
+    if (!speaker && pronoun) {
+      let excluded = 0
+      let remaining: SpeakerKey | 'ambiguous' | null = null
       for (const entry of roster) {
         const evidence = genderEvidence.get(entry.key)
         const contradicts = (['he', 'she', 'they'] as const)
           .some(other => other !== pronoun && evidenceSupports(evidence, other))
-        if (contradicts) excluded = entry.key
-        else remaining = entry.key
+        if (contradicts) excluded++
+        else remaining = remaining === null ? entry.key : 'ambiguous'
       }
-      if (excluded && remaining) {
+      if (excluded > 0 && remaining && remaining !== 'ambiguous') {
         speaker = remaining
         confidence = 'tag'
       }
@@ -684,6 +697,9 @@ export function attributeSpeakers(
     out.push({ from: sentence.from, speaker, kind: scan.kind, confidence, quotedRanges: scan.quotedRanges })
 
     let memory = PAST_TAG_RE.test(scan.unquoted)
+    if (!memory && scan.spanId !== null && adjacentSpanMemory.has(scan.spanId)) {
+      memory = true
+    }
     if (!memory && confidence === 'pretag' && i > 0 && scans[i - 1].kind === 'narration'
       && ANCHOR_PLUPERFECT_RE.test(sentences[i - 1].text)) {
       memory = true

@@ -271,6 +271,7 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 	// treat that narration sentence as an attribution anchor for adjacent
 	// spans in the same paragraph.
 	adjacentSpanSpeakers := map[int]string{}
+	adjacentSpanMemory := map[int]bool{}
 	conflictedSpans := map[int]bool{}
 	anchorSpan := func(spanID int, speaker string) {
 		if spanID < 0 || conflictedSpans[spanID] {
@@ -355,6 +356,16 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		}
 		anchorSpan(previous, speaker)
 		anchorSpan(next, speaker)
+		if pastTagRe.MatchString(sentences[i].text) {
+			// "Walk away." Marsh had said that twice. — the anchored quote is
+			// remembered speech, not a live turn.
+			if previous >= 0 {
+				adjacentSpanMemory[previous] = true
+			}
+			if next >= 0 {
+				adjacentSpanMemory[next] = true
+			}
+		}
 		if p != pronounNone {
 			bumpEvidence(speaker, p)
 		}
@@ -434,16 +445,26 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 					// no-evidence guess.
 					best := ""
 					bestCount := 0
+					tied := false
 					keys := make([]string, 0, len(evidence))
 					for key := range evidence {
 						keys = append(keys, key)
 					}
 					sort.Strings(keys)
 					for _, key := range keys {
-						if e := evidence[key]; e.supports(p) && e[p] > bestCount {
-							best = key
-							bestCount = e[p]
+						e := evidence[key]
+						if !e.supports(p) {
+							continue
 						}
+						switch {
+						case e[p] > bestCount:
+							best, bestCount, tied = key, e[p], false
+						case e[p] == bestCount:
+							tied = true
+						}
+					}
+					if tied {
+						best = ""
 					}
 					if best != "" {
 						speaker = best
@@ -462,8 +483,9 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		//     the character the ledger establishes as she — so it is the
 		//     other one. Binds only with exactly two castable characters and
 		//     a strict contradiction, never on absent evidence.
-		if speaker == "" && p != pronounNone && len(roster) == 2 {
-			var excluded, remaining string
+		if speaker == "" && p != pronounNone {
+			excluded := 0
+			remaining := ""
 			for _, entry := range roster {
 				e := evidence[entry.Key]
 				contradicts := false
@@ -473,12 +495,14 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 					}
 				}
 				if contradicts {
-					excluded = entry.Key
-				} else {
+					excluded++
+				} else if remaining == "" {
 					remaining = entry.Key
+				} else {
+					remaining = "ambiguous"
 				}
 			}
-			if excluded != "" && remaining != "" {
+			if excluded > 0 && remaining != "" && remaining != "ambiguous" {
 				speaker = remaining
 				confidence = "tag"
 			}
@@ -606,6 +630,9 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		out = append(out, attributedSentence{speaker: speaker, kind: scan.kind, confidence: confidence})
 
 		memory := pastTagRe.MatchString(scan.unquoted)
+		if !memory && scan.spanID >= 0 && adjacentSpanMemory[scan.spanID] {
+			memory = true
+		}
 		if !memory && confidence == "pretag" && i > 0 && scans[i-1].kind == "narration" && anchorPluperfectRe.MatchString(sentences[i-1].text) {
 			memory = true
 		}
