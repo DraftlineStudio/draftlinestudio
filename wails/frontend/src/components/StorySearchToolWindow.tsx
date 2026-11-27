@@ -1,3 +1,4 @@
+import { visualToLayout } from '../utils/uiScale'
 import { goToManuscript } from '../services/findInManuscript'
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
@@ -59,9 +60,9 @@ export default function StorySearchToolWindow() {
     const startY = event.clientY
     const startHeight = panelHeight
     const clamp = (value: number) => Math.max(170, Math.min(TALL_HEIGHT, value))
-    const onMove = (move: PointerEvent) => setPanelHeight(clamp(startHeight + startY - move.clientY))
+    const onMove = (move: PointerEvent) => setPanelHeight(clamp(startHeight + visualToLayout(startY - move.clientY)))
     const onUp = (up: PointerEvent) => {
-      const finalHeight = clamp(startHeight + startY - up.clientY)
+      const finalHeight = clamp(startHeight + visualToLayout(startY - up.clientY))
       setPanelHeight(finalHeight)
       saveHeight(finalHeight)
       window.removeEventListener('pointermove', onMove)

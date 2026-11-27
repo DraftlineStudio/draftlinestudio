@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import { visualToLayout } from '../utils/uiScale'
 
 export interface ContextMenuItem {
   label: string
@@ -38,7 +39,10 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
     }
   }, [onClose])
 
-  // Adjust position if menu would overflow viewport
+  // Adjust position if menu would overflow viewport. Comparisons run in
+  // visual pixels (rect and the cursor agree there); assigned lengths are
+  // converted to layout pixels so the interface-size zoom lands them back
+  // under the cursor.
   useEffect(() => {
     if (!menuRef.current) return
     const rect = menuRef.current.getBoundingClientRect()
@@ -46,10 +50,10 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
     const viewportHeight = window.innerHeight
 
     if (rect.right > viewportWidth) {
-      menuRef.current.style.left = `${x - rect.width}px`
+      menuRef.current.style.left = `${visualToLayout(x - rect.width)}px`
     }
     if (rect.bottom > viewportHeight) {
-      menuRef.current.style.top = `${y - rect.height}px`
+      menuRef.current.style.top = `${visualToLayout(y - rect.height)}px`
     }
   }, [x, y])
 
@@ -57,7 +61,7 @@ export default function ContextMenu({ x, y, items, onClose }: ContextMenuProps) 
     <div
       ref={menuRef}
       className="context-menu"
-      style={{ left: x, top: y }}
+      style={{ left: visualToLayout(x), top: visualToLayout(y) }}
       data-context-menu
     >
       {items.map((item, i) =>

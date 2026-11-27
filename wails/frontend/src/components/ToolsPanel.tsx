@@ -1,5 +1,6 @@
 // ToolsPanel - Main sidebar with section routing
 
+import { visualToLayout } from '../utils/uiScale'
 import { useShallow } from 'zustand/react/shallow'
 import { useState, useEffect, useRef } from 'react'
 import { useAppStore, type AppSettings } from '../store/appStore'
@@ -106,7 +107,7 @@ export default function ToolsPanel() {
 
     const handleMouseMove = (e: MouseEvent) => {
       if (!resizeRef.current) return
-      const delta = resizeRef.current.startX - e.clientX
+      const delta = visualToLayout(resizeRef.current.startX - e.clientX)
       const newWidth = Math.min(500, Math.max(280, resizeRef.current.startWidth + delta))
       widthRef.current = newWidth
       setPanelWidth(newWidth)

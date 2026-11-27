@@ -190,9 +190,8 @@
 }
 
 /* ===== INTERFACE SIZE =====
-   Applied from <body data-ui-scale>: one zoom covers every surface, so
-   labels, panels, and dialogs grow together. Editor text size stays its
-   own setting on top of this. */
+   Applied from <body data-ui-scale>: one zoom covers every surface, with the
+   editor text size riding on top as its own setting. */
 body[data-ui-scale='compact'] {
     zoom: 0.9;
 }
@@ -9015,7 +9014,7 @@ html, body, #root {
     text-overflow: ellipsis;
 }
 
-/* One-line plain-language read: slightly larger serif than card excerpts. */
+/* Who speaks the dialogue: compact ranked bars under the tiles. */
 .sg-speakers {
     padding: 0 12px 10px;
     flex-shrink: 0;
@@ -9065,6 +9064,7 @@ html, body, #root {
     font-variant-numeric: tabular-nums;
 }
 
+/* One-line plain-language read: slightly larger serif than card excerpts. */
 .sg-oneline {
     padding: 0 12px 6px;
     flex-shrink: 0;

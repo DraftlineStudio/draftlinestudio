@@ -1,3 +1,4 @@
+import { visualToLayout } from '../utils/uiScale'
 import { useShallow } from 'zustand/react/shallow'
 import { useState, useRef, useEffect } from 'react'
 import { createPortal } from 'react-dom'
@@ -35,7 +36,7 @@ export default function TitleBar({ minimal = false }: TitleBarProps) {
   function openDrop() {
     if (btnRef.current) {
       const r = btnRef.current.getBoundingClientRect()
-      setDropPos({ top: r.bottom + 6, left: r.left })
+      setDropPos({ top: visualToLayout(r.bottom + 6), left: visualToLayout(r.left) })
     }
     setDropOpen(v => !v)
   }
@@ -71,7 +72,7 @@ export default function TitleBar({ minimal = false }: TitleBarProps) {
   function toggleAuthorPop() {
     if (authorBtnRef.current) {
       const r = authorBtnRef.current.getBoundingClientRect()
-      setAuthorPos({ top: r.bottom + 6, right: window.innerWidth - r.right })
+      setAuthorPos({ top: visualToLayout(r.bottom + 6), right: visualToLayout(window.innerWidth - r.right) })
     }
     setAuthorOpen(v => !v)
   }

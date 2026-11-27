@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02794] - 2026-11-27
+
+### Fixed
+- Right-click menus, title bar popovers, and panel resizing stay with the cursor at every interface size.
+
 ## [1.1.02793] - 2026-11-27
 
 ### Fixed
