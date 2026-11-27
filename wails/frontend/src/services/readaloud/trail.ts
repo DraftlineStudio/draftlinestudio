@@ -5,8 +5,8 @@
 // past the outermost anchors. Kept in sync with the Go attributor
 // (internal/dialogue/trail.go).
 
-import type { AttributedSentence, AttributionInput, SpeakerKey } from './attribution'
-import { SCENE_SEPARATOR } from './attribution'
+import type { AttributedSentence, AttributionInput, Matcher, QuoteScan, SpeakerKey } from './attribution'
+import { SCENE_SEPARATOR, findRosterHits } from './attribution'
 
 type DiaBlock = { block: number | undefined; speaker: SpeakerKey | '' | '\u0000conflict'; firstIdx: number }
 type Anchor = { pos: number; speaker: SpeakerKey }
@@ -121,5 +121,35 @@ export function applyTrail(out: AttributedSentence[], sentences: AttributionInpu
       }
     }
     runStart = runEnd + 1
+  }
+}
+
+// The name span of a self-introduction at a quote's opening
+// ("This is President Mercer.", "It's Varga.").
+const SELF_INTRO = /[\u201C"']\s*(?:This is|It[\u2019']s|It is)\s+([^."\u201D,!?]{2,50})/
+
+// Stronger tiers first, mirroring the Go attributor's tierRank.
+const TIER_RANK: Record<string, number> = {
+  tag: 7, 'adjacent-tag': 6, pretag: 5, trail: 4, nearby: 3,
+  continuation: 2, alternation: 1, none: 0,
+}
+
+// The self-introduction pass (sync with Go): a quote opening with
+// "This is <name>" names its own speaker.
+export function applySelfIntroductions(
+  out: AttributedSentence[],
+  sentences: AttributionInput[],
+  scans: QuoteScan[],
+  matchers: Matcher[],
+): void {
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].kind === 'narration' || !scans[i].quoteOpensHere) continue
+    if (TIER_RANK[out[i].confidence] >= TIER_RANK['tag']) continue
+    const m = SELF_INTRO.exec(sentences[i].text)
+    if (!m) continue
+    const hits = findRosterHits(m[1], matchers)
+    if (hits.length > 0 && hits.every(h => h.key === hits[0].key)) {
+      out[i] = { ...out[i], speaker: hits[0].key, confidence: 'tag' }
+    }
   }
 }
