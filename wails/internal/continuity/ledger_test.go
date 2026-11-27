@@ -414,6 +414,7 @@ func TestLedgerFamiliesSkipStaleChapters(t *testing.T) {
 	}
 	assertNoSignal(t, report, "ambiguous-dialogue")
 
+	book.Analysis.Plotwalk.Engine = plotwalk.Engine
 	book.Analysis.Plotwalk.ChapterHashes = plotwalk.ChapterKeys(&book, indexing.AllChapters(&book))
 	report = Build(book)
 	if !report.Success {

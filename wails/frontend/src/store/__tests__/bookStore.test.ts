@@ -205,7 +205,7 @@ describe('activity-based saving and chapter history', () => {
 })
 
 describe('background analysis revision safety', () => {
-  it('discards analysis results that finish after newer prose edits', async () => {
+  it('grafts late analysis results onto the edited book without losing either', async () => {
     const original = makeBook()
     const analyzed = makeBook({ analysis: { story: {
       content_hash: 'old', engine: 'prose-v3', last_analyzed: 'now', version: 1,
@@ -227,8 +227,11 @@ describe('background analysis revision safety', () => {
     inFlight.resolve({ success: true, book: analyzed })
     await run
 
+    // Prose edits made during the run win on text; the finished analysis is
+    // committed rather than discarded; the store marks itself stale so a
+    // follow-up run catches the ledger up to the newer prose.
     expect(store().book?.body[0].content).toBe('<p>newer prose</p>')
-    expect(store().book?.analysis?.story).toBeUndefined()
+    expect(store().book?.analysis?.story?.content_hash).toBe('old')
     expect(analysisStoreMod.useAnalysisStore.getState().state).toBe('stale')
   })
 })

@@ -75,8 +75,10 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
       modules.plot = 'current'
       modules.prose = 'current'
     }
+    // 'current' is only ever set by run() after the result is committed —
+    // the complete event can outrace the commit across the Wails bridge.
     return {
-      state: event.phase === 'complete' ? 'current' : 'running',
+      state: 'running',
       progress: Math.max(0, Math.min(100, event.percent || 0)),
       message: event.message,
       modules,
@@ -98,16 +100,12 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
       const result = await AnalyzeBook(before.book as any)
       const after = useBookStore.getState()
       const currentIdentity = after.book ? `${after.book.file_path || ''}\u0000${after.book.metadata.created || ''}` : ''
-      if (after.analysisRevision !== revision || currentIdentity !== bookIdentity) {
+      if (currentIdentity !== bookIdentity || !after.book) {
+        // A different book was opened mid-run; its analysis belongs to nobody.
         set({
-          state: 'stale', progress: 0, message: 'Story changed during analysis; waiting to run again',
+          state: 'stale', progress: 0, message: 'A different book opened during analysis',
           modules: { characters: 'stale', plot: 'stale', prose: 'stale' },
         })
-        const retryRevision = after.analysisRevision
-        setTimeout(() => {
-          const latest = useBookStore.getState()
-          if (get().state === 'stale' && latest.analysisRevision === retryRevision) void get().run()
-        }, 15_000)
         return
       }
       if (!result.success || !result.book) {
@@ -122,7 +120,29 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
         }
         throw new Error(message)
       }
-      after.updateBook(result.book as unknown as BookData)
+      // Never discard a finished analysis: graft its results onto the book
+      // as it stands NOW, so prose edits made during the run always win on
+      // text while the fresh analysis wins on analysis. Chapters edited
+      // mid-run are stale in the ledger by key, and the follow-up run below
+      // catches them up.
+      const fresh = result.book as unknown as BookData
+      const latest = useBookStore.getState()
+      if (!latest.book) return
+      latest.updateBook({
+        ...latest.book,
+        story_bible: fresh.story_bible,
+        analysis: fresh.analysis,
+        is_indexed: fresh.is_indexed,
+        last_indexed: fresh.last_indexed,
+      })
+      if (latest.analysisRevision !== revision) {
+        set({
+          state: 'stale', progress: 0, message: 'Catching up on edits made during analysis', error: '',
+          modules: { characters: 'stale', plot: 'stale', prose: 'stale' },
+        })
+        setTimeout(() => { if (get().state === 'stale') void get().run() }, 5_000)
+        return
+      }
       set({
         state: 'current', progress: 100, message: 'Story analysis current', error: '',
         modules: { characters: 'current', plot: 'current', prose: 'current' },

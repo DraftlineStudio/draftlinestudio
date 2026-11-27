@@ -125,7 +125,12 @@ export default function CharactersView() {
     const fresh = useBookStore.getState().book
     if (!fresh?.analysis?.entity_resolution?.entities?.length) return
     const updated = await analyzeRelationships(fresh)
-    if (updated) updateBook(updated)
+    // Graft only the relationships onto the book as it stands now, so edits
+    // made during the slow call are never overwritten.
+    const now = useBookStore.getState().book
+    if (updated && now) {
+      updateBook({ ...now, analysis: { ...now.analysis, relationships: updated.analysis?.relationships } })
+    }
   }
 
   // Assigning the narrator re-detects immediately so "I" starts counting as

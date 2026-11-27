@@ -78,14 +78,19 @@ func newLedgerContext(book types.BookData) *ledgerContext {
 	// A chapter edited since its facts were built would make offsets slice the
 	// wrong prose, so facts from stale chapters are dropped entirely.
 	if persisted := book.Analysis.Plotwalk.ChapterHashes; len(persisted) > 0 {
-		current := plotwalk.ChapterKeys(&book, ctx.chapters)
-		fresh := ctx.facts[:0]
-		for _, fact := range ctx.facts {
-			if key, recorded := persisted[fact.ChapterIndex]; !recorded || key == current[fact.ChapterIndex] {
-				fresh = append(fresh, fact)
+		if book.Analysis.Plotwalk.Engine != plotwalk.Engine {
+			// A ledger from another engine version proves nothing current.
+			ctx.facts = ctx.facts[:0]
+		} else {
+			current := plotwalk.ChapterKeys(&book, ctx.chapters)
+			fresh := ctx.facts[:0]
+			for _, fact := range ctx.facts {
+				if key, recorded := persisted[fact.ChapterIndex]; recorded && key == current[fact.ChapterIndex] {
+					fresh = append(fresh, fact)
+				}
 			}
+			ctx.facts = fresh
 		}
-		ctx.facts = fresh
 	}
 	sort.SliceStable(ctx.facts, func(i, j int) bool { return factLess(ctx.facts[i], ctx.facts[j]) })
 	for _, fact := range ctx.facts {

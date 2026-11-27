@@ -2,6 +2,12 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02813] - 2026-11-27
+
+### Fixed
+- Typing during an analysis run no longer silently discards the finished results, and the status chips only turn green after results are actually saved.
+- Re-detecting characters no longer overwrites edits made while relationships were being mapped.
+
 ## [1.1.02812] - 2026-11-27
 
 ### Fixed
