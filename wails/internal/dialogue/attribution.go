@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 )
 
 // Speaker attribution, a port of the Read Aloud attributor
@@ -80,7 +81,14 @@ func (e *genderEvidence) supports(p pronounIdx) bool {
 		return false
 	}
 	count := e[p]
-	return count > 0 && count >= e[0] && count >= e[1] && count >= e[2]
+	for i, other := range e {
+		// Strict majority: tied evidence supports nobody, so a cross-gender
+		// contact sentence can never flip a binding.
+		if pronounIdx(i) != p && other >= count {
+			return false
+		}
+	}
+	return count > 0
 }
 
 func (e *genderEvidence) empty() bool {
@@ -113,6 +121,54 @@ func findPronounTag(unquoted string) pronounIdx {
 func findLeadingPronoun(text string) pronounIdx {
 	if match := leadingPronounRe.FindStringSubmatch(strings.TrimSpace(text)); match != nil {
 		return pronounOf(match[1])
+	}
+	return pronounNone
+}
+
+// selfGestureNouns are nouns a possessive pronoun beside a solo name refers
+// to the name's own body with ("tilted her head"); contact shapes like
+// "shook her hand" stay out because the hand is usually someone else's.
+var selfGestureNouns = map[string]bool{
+	"head": true, "eyes": true, "eye": true, "brow": true, "brows": true,
+	"jaw": true, "lips": true, "lip": true, "throat": true, "breath": true,
+	"voice": true, "gaze": true, "chin": true, "nose": true, "tongue": true,
+	"teeth": true, "temples": true, "shoulders": true,
+}
+
+// inSentencePronoun harvests a self-referential pronoun after a solo name in
+// the same narration sentence — a reflexive, or his/her followed by a
+// self-gesture noun — stopping at any other capitalized word so a
+// bystander's pronoun never counts.
+func inSentencePronoun(text string, after int) pronounIdx {
+	fields := strings.Fields(text[after:])
+	clean := func(field string) string {
+		word := strings.Trim(field, ".,;:!?\"'’”—–()")
+		if idx := strings.IndexAny(word, "'’"); idx > 0 {
+			word = word[:idx]
+		}
+		return word
+	}
+	for i, field := range fields {
+		word := clean(field)
+		if word == "" {
+			continue
+		}
+		if unicode.IsUpper([]rune(word)[0]) {
+			return pronounNone
+		}
+		switch strings.ToLower(word) {
+		case "himself":
+			return pronounHe
+		case "herself":
+			return pronounShe
+		case "his", "her":
+			if i+1 < len(fields) && selfGestureNouns[strings.ToLower(clean(fields[i+1]))] {
+				if strings.ToLower(word) == "his" {
+					return pronounHe
+				}
+				return pronounShe
+			}
+		}
 	}
 	return pronounNone
 }
@@ -189,6 +245,9 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 			hits := findRosterHits(sent.text, matchers)
 			if len(hits) == 1 {
 				soloKey, soloBlock = hits[0].key, sent.block
+				if p := inSentencePronoun(sent.text, hits[0].index+hits[0].length); p != pronounNone {
+					bumpEvidence(hits[0].key, p)
+				}
 			} else if len(hits) > 1 {
 				soloKey = ""
 			}

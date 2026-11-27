@@ -325,3 +325,27 @@ describe('attributeSpeakers', () => {
     expect([speakerKeyFor('Detective Alvarez'), speakerKeyFor('Alvarez')]).toContain(result.sentences[0].speaker)
   })
 })
+
+describe('in-sentence gender evidence (sync with Go rule 1c)', () => {
+  it('resolves a pronoun tag through a self-gesture possessive beside a solo name', () => {
+    const input = paragraphs(
+      '“Officer Webb,” she said evenly. “Good of you to come.”',
+      'Not that the summons left a choice.',
+      'Renee narrowed her eyes at the ledger. “Say that again?”',
+    )
+    const result = attributeSpeakers(input, ROSTER)
+    // s0: “Officer Webb,” she said flatly. — the vocative inside the quote
+    // must not win; her-head beside solo Renee proves she.
+    expect(result.sentences[0].speaker).toBe(RENEE)
+    expect(result.sentences[4].speaker).toBe(RENEE)
+  })
+
+  it('never harvests an object pronoun or one past another capitalized name', () => {
+    const input = paragraphs(
+      'Marcus watched her leave without a word.',
+      'Marcus watched Mrs. Beck adjust her scarf in the doorway.',
+    )
+    const result = attributeSpeakers(input, ROSTER)
+    expect(result.genderEvidence.get(MARCUS)?.she ?? 0).toBe(0)
+  })
+})

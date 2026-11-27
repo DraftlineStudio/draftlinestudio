@@ -256,7 +256,48 @@ function emptyEvidence(): GenderEvidence {
 function evidenceSupports(evidence: GenderEvidence | undefined, pronoun: Pronoun): boolean {
   if (!evidence) return false
   const count = evidence[pronoun]
-  return count > 0 && count >= evidence.he && count >= evidence.she && count >= evidence.they
+  // Strict majority: tied evidence supports nobody, so a cross-gender
+  // contact sentence can never flip a binding.
+  for (const other of ['he', 'she', 'they'] as const) {
+    if (other !== pronoun && evidence[other] >= count) return false
+  }
+  return count > 0
+}
+
+// Nouns a possessive pronoun beside a solo name refers to the name's own
+// body with ("tilted her head"); contact shapes like "shook her hand" stay
+// out because the hand is usually someone else's.
+const SELF_GESTURE_NOUNS = new Set([
+  'head', 'eyes', 'eye', 'brow', 'brows', 'jaw', 'lips', 'lip', 'throat',
+  'breath', 'voice', 'gaze', 'chin', 'nose', 'tongue', 'teeth', 'temples',
+  'shoulders',
+])
+
+// A self-referential pronoun after a solo name in the same narration
+// sentence — a reflexive, or his/her followed by a self-gesture noun —
+// stopping at any other capitalized word so a bystander's pronoun never
+// counts.
+function inSentencePronoun(text: string, after: number): Pronoun | null {
+  const clean = (field: string) => {
+    let word = field.replace(/^[.,;:!?"'’”—–()]+|[.,;:!?"'’”—–()]+$/g, '')
+    const cut = word.search(/['’]/)
+    if (cut > 0) word = word.slice(0, cut)
+    return word
+  }
+  const fields = text.slice(after).split(/\s+/)
+  for (let i = 0; i < fields.length; i++) {
+    const word = clean(fields[i])
+    if (!word) continue
+    if (/^\p{Lu}/u.test(word)) return null
+    const lower = word.toLowerCase()
+    if (lower === 'himself') return 'he'
+    if (lower === 'herself') return 'she'
+    if ((lower === 'his' || lower === 'her') && i + 1 < fields.length
+      && SELF_GESTURE_NOUNS.has(clean(fields[i + 1]).toLowerCase())) {
+      return lower === 'his' ? 'he' : 'she'
+    }
+  }
+  return null
 }
 
 function evidenceEmpty(evidence: GenderEvidence | undefined): boolean {
@@ -340,8 +381,11 @@ export function attributeSpeakers(
         bumpEvidence(solo.key, lead[1].toLowerCase() as Pronoun)
       }
       const hits = findRosterHits(sentence.text, matchers)
-      if (hits.length === 1) solo = { key: hits[0].key, block: sentence.block }
-      else if (hits.length > 1) solo = null
+      if (hits.length === 1) {
+        solo = { key: hits[0].key, block: sentence.block }
+        const pronoun = inSentencePronoun(sentence.text, hits[0].index + hits[0].length)
+        if (pronoun) bumpEvidence(hits[0].key, pronoun)
+      } else if (hits.length > 1) solo = null
     }
   }
 

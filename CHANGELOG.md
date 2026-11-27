@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02799] - 2026-11-27
+
+### Fixed
+- Lines tagged only with she said or he said now attribute to the right character once the chapter shows who she or he is.
+
 ## [1.1.02798] - 2026-11-27
 
 ### Fixed

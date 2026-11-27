@@ -294,3 +294,34 @@ func TestSharedSurnamePartIdentifiesNobody(t *testing.T) {
 		t.Fatalf("roster lost members: %+v", roster)
 	}
 }
+
+func TestPronounTagBindsThroughInSentenceGender(t *testing.T) {
+	text := "“Warden Varga,” she said evenly. “Good of you to come.”\n\nNot that the summons left a choice.\n\n“Keeper,” he said. The word landed harder than he meant, and he let it stand.\n\nCorman narrowed her eyes at the ledger. “Say that again?”"
+	roster := []RosterEntry{{Key: "varga", Name: "Varga"}, {Key: "corman", Name: "Corman"}}
+	results := AttributeChapter(text, roster)
+	byText := func(fragment string) SentenceResult {
+		for _, result := range results {
+			if strings.Contains(result.Text, fragment) {
+				return result
+			}
+		}
+		t.Fatalf("no sentence containing %q", fragment)
+		return SentenceResult{}
+	}
+	if got := byText("she said evenly"); got.Speaker != "corman" || got.Tier != "tag" {
+		t.Fatalf("pronoun tag unresolved: speaker=%q tier=%q", got.Speaker, got.Tier)
+	}
+	if got := byText("Say that again?"); got.Speaker != "corman" || got.Tier != "pretag" {
+		t.Fatalf("beat line: speaker=%q tier=%q", got.Speaker, got.Tier)
+	}
+}
+
+func TestTiedGenderEvidenceBindsNobody(t *testing.T) {
+	text := "Corman lowered her gaze at the door. Corman rubbed his jaw at the question.\n\n“Enough,” she said."
+	roster := []RosterEntry{{Key: "corman", Name: "Corman"}, {Key: "varga", Name: "Varga"}}
+	for _, result := range AttributeChapter(text, roster) {
+		if strings.Contains(result.Text, "Enough") && result.Tier == "tag" {
+			t.Fatalf("tied evidence still bound at tag strength: %+v", result)
+		}
+	}
+}
