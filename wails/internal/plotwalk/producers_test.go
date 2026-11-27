@@ -610,10 +610,20 @@ func TestGuessRosterJoinsFullNames(t *testing.T) {
 }
 
 func TestPOVFirstPersonMeasured(t *testing.T) {
-	text := "I crossed the yard before the bells rang. My boots sank in the mud, and nobody saw me leave."
+	text := "I crossed the yard before the bells rang. My boots sank in the mud. Nobody saw me leave. I kept to the fence line after that. The cold stayed with me till noon."
 	facts := factsOfType(extract(t, text), "pov.first-person")
-	if len(facts) != 1 || facts[0].Object != "3" {
+	if len(facts) != 1 || facts[0].Object != "5" {
 		t.Fatalf("first-person measurement: %+v", facts)
+	}
+}
+
+func TestPOVNeedsDensityNotPresence(t *testing.T) {
+	// Five first-person sentences buried in a long third-person chapter: an
+	// inner monologue or quoted letter must not make the book first-person.
+	fp := "I crossed the yard. My boots sank. Nobody saw me. I kept walking. The cold stayed with me. "
+	filler := strings.Repeat("Mara watched the road. Quill counted the lamps. Keller said nothing at all. The bells rang over the square. Rain moved in from the hills. ", 10)
+	if facts := factsOfType(extract(t, fp+filler), "pov.first-person"); len(facts) != 0 {
+		t.Fatalf("sparse first person measured as POV: %+v", facts)
 	}
 }
 
@@ -625,7 +635,7 @@ func TestPOVIgnoresQuotedFirstPerson(t *testing.T) {
 }
 
 func TestNarratorSelfIntroduction(t *testing.T) {
-	text := "Call me Wren. I kept to the fence line all morning, and my feet ached before noon."
+	text := "Call me Wren. I kept to the fence line all morning. My feet ached before noon. The ferry left without me. I watched it go."
 	facts := extract(t, text)
 	evidence := factsOfType(facts, "narrator.evidence")
 	if len(evidence) != 1 || evidence[0].Object != "Wren" || evidence[0].Qualifier != "self-introduction" {
@@ -637,7 +647,7 @@ func TestNarratorSelfIntroduction(t *testing.T) {
 }
 
 func TestNarratorVocativeEvidence(t *testing.T) {
-	text := "“You're doing that thing again, Quill,” Mara said, watching me squirm. I said nothing and kept my eyes on the floor."
+	text := "“You're doing that thing again, Quill,” Mara said, watching me squirm. I said nothing. My eyes stayed on the floor. The silence worked on me. I let it."
 	facts := extract(t, text)
 	evidence := factsOfType(facts, "narrator.evidence")
 	if len(evidence) != 1 || evidence[0].Object != "Quill" || evidence[0].Qualifier != "vocative" {
@@ -646,7 +656,7 @@ func TestNarratorVocativeEvidence(t *testing.T) {
 }
 
 func TestSuggestNarratorRefusesConflict(t *testing.T) {
-	text := "Call me Wren. My name is Sable. I walked all morning and my feet ached before noon."
+	text := "Call me Wren. My name is Sable. I walked all morning. My feet ached before noon. Nobody waited for me."
 	if name, ok := SuggestNarrator(extract(t, text)); ok {
 		t.Fatalf("conflicting evidence still suggested %q", name)
 	}

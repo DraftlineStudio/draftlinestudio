@@ -60,16 +60,25 @@ describe('resolveNarratorCharacter', () => {
   })
 })
 
+const firstPersonLedger = (suggested?: string): PlotwalkData => ({
+  suggested_narrator: suggested,
+  chapter_hashes: { 0: 'k0', 1: 'k1' },
+  facts: [
+    { id: 'f1', type: 'pov.first-person', chapter_index: 0 },
+    { id: 'f2', type: 'pov.first-person', chapter_index: 1 },
+  ],
+})
+
 describe('narratorPromptState', () => {
   it('shows with the resolved character when the engine suggests a name', () => {
-    const book = makeBook({ suggested_narrator: 'Wren' })
+    const book = makeBook(firstPersonLedger('Wren'))
     const prompt = narratorPromptState(book, NONE)
     expect(prompt?.suggested).toBe('Wren')
     expect(prompt?.character?.id).toBe('c-wren')
   })
 
   it('shows without a pre-fill when first-person is measured but no name agreed', () => {
-    const book = makeBook({ facts: [{ id: 'f1', type: 'pov.first-person' }] })
+    const book = makeBook(firstPersonLedger())
     const prompt = narratorPromptState(book, NONE)
     expect(prompt).not.toBeNull()
     expect(prompt?.suggested).toBe('')
@@ -82,14 +91,23 @@ describe('narratorPromptState', () => {
     expect(narratorPromptState(null, NONE)).toBeNull()
   })
 
+  it('stays hidden when only a minority of chapters read first-person', () => {
+    const book = makeBook({
+      suggested_narrator: 'Wren',
+      chapter_hashes: { 0: 'k0', 1: 'k1', 2: 'k2', 3: 'k3' },
+      facts: [{ id: 'f1', type: 'pov.first-person', chapter_index: 1 }],
+    })
+    expect(narratorPromptState(book, NONE)).toBeNull()
+  })
+
   it('stays hidden once a narrator is assigned', () => {
-    const book = makeBook({ suggested_narrator: 'Wren' })
+    const book = makeBook(firstPersonLedger('Wren'))
     book.story_bible!.narrator_character_id = 'c-wren'
     expect(narratorPromptState(book, NONE)).toBeNull()
   })
 
   it('honors a dismissal keyed to the suggested name, and resurfaces on a new suggestion', () => {
-    const book = makeBook({ suggested_narrator: 'Wren' })
+    const book = makeBook(firstPersonLedger('Wren'))
     const dismissed = new Set([narratorPromptKey('Wren')])
     expect(narratorPromptState(book, dismissed)).toBeNull()
     book.analysis!.plotwalk!.suggested_narrator = 'Quill'

@@ -2,6 +2,12 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02798] - 2026-11-27
+
+### Fixed
+- Third-person stories with occasional inner monologue or letters are no longer asked who the narrator is.
+- The narrator prompt lays out on one line instead of stacking its text in a narrow column.
+
 ## [1.1.02797] - 2026-11-27
 
 ### Fixed

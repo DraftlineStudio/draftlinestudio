@@ -27,11 +27,18 @@ export function narratorPromptKey(suggested: string): string {
   return `narrator\u0000${suggested.trim().toLowerCase()}`
 }
 
+// The banner claims the STORY reads first-person, so most analyzed chapters
+// must carry the measurement — one epistolary or inner-monologue chapter in a
+// third-person book stays silent.
 function readsFirstPerson(book: BookData): boolean {
   const plotwalk = book.analysis?.plotwalk
   if (!plotwalk) return false
-  if (plotwalk.suggested_narrator?.trim()) return true
-  return (plotwalk.facts || []).some(f => f.type === 'pov.first-person')
+  const povChapters = new Set(
+    (plotwalk.facts || []).filter(f => f.type === 'pov.first-person').map(f => f.chapter_index ?? 0),
+  )
+  if (!povChapters.size) return false
+  const analyzed = Object.keys(plotwalk.chapter_hashes ?? {}).length
+  return povChapters.size * 2 >= Math.max(1, analyzed)
 }
 
 export function narratorPromptState(

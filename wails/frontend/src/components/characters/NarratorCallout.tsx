@@ -23,7 +23,7 @@ export default function NarratorCallout({ book, characters, busy, onAssign }: Pr
   const picked = chosen ?? prompt.character?.id ?? ''
   return (
     <div className="chars-narrator-callout">
-      <span>
+      <span className="chars-narrator-text">
         This story reads as first-person
         {prompt.character ? ` — it sounds like ${prompt.character.name} is telling it.` : '. Who is telling it?'}
         {' '}

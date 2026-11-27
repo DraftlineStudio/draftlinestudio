@@ -34,14 +34,17 @@ var (
 
 func povFacts(ctx *chapterContext) []types.Fact {
 	count := 0
+	fpSentences := 0
 	firstIdx, firstStart, firstEnd := -1, 0, 0
 	sceneFP := map[int][3]int{} // scene → first first-person span (sentIdx, start, end)
 	for i, sent := range ctx.sents {
+		inSentence := false
 		for _, match := range fpPronounRe.FindAllStringIndex(sent.Text, -1) {
 			if ctx.quoted(i, match[0], match[1]) {
 				continue
 			}
 			count++
+			inSentence = true
 			if firstIdx < 0 {
 				firstIdx, firstStart, firstEnd = i, match[0], match[1]
 			}
@@ -49,9 +52,15 @@ func povFacts(ctx *chapterContext) []types.Fact {
 				sceneFP[ctx.scene[i]] = [3]int{i, match[0], match[1]}
 			}
 		}
+		if inSentence {
+			fpSentences++
+		}
 	}
 	var facts []types.Fact
-	if count >= 3 {
+	// Density, not presence: an italicized thought or a quoted letter puts a
+	// few first-person pronouns in any third-person chapter, so the claim
+	// needs first person in a real share of the narration.
+	if fpSentences >= 5 && fpSentences*10 >= len(ctx.sents) {
 		sent := ctx.sents[firstIdx]
 		facts = append(facts, ctx.fact("pov.first-person", firstIdx, sent.Start+firstStart, sent.Start+firstEnd,
 			nil, strconv.Itoa(count), "narration", "measure:pov", .9))

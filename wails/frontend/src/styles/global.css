@@ -10849,13 +10849,13 @@ html, body, #root {
     font-size: 11px;
 }
 
-.chars-narrator-callout span:first-child {
-    flex: 1;
+.chars-narrator-text {
+    flex: 1 1 auto;
     min-width: 0;
 }
 
 .chars-narrator-callout .dialog-select {
-    width: auto;
+    width: 200px;
     flex-shrink: 0;
 }
 
