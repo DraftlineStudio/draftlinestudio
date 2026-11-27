@@ -60,8 +60,14 @@ type ContinuityReport struct {
 // signal ID and the question resurfaces for a fresh look.
 type ContinuityDecision struct {
 	SignalID  string `json:"signal_id"`
-	Status    string `json:"status"` // reviewed | dismissed
+	Status    string `json:"status"` // reviewed | dismissed | attributed
 	DecidedAt string `json:"decided_at,omitempty"`
+	// An "attributed" answer to an ambiguous-dialogue question names who
+	// speaks the line; FactID ties it to the ledger fact so the next
+	// analysis upgrades the fact, and the tie lapses with the prose.
+	SpeakerCharacterID string `json:"speaker_character_id,omitempty"`
+	SpeakerName        string `json:"speaker_name,omitempty"`
+	FactID             string `json:"fact_id,omitempty"`
 }
 
 // ContinuityData persists author decisions across sessions. The report itself

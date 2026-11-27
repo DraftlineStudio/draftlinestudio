@@ -7,7 +7,7 @@
 import type { BookData } from '../types/draftline'
 
 export interface DecisionActions {
-  setContinuityDecision: (signalID: string, status: 'reviewed' | 'dismissed' | null) => void
+  setContinuityDecision: (signalID: string, status: 'reviewed' | 'dismissed' | 'attributed' | null, extra?: { speaker_character_id?: string; speaker_name?: string; fact_id?: string }) => void
   setStyleDecision: (findingID: string, status: 'dismissed' | null) => void
   addStyleIgnoredWord: (word: string) => void
   removeStyleIgnoredWord: (word: string) => void
@@ -21,13 +21,13 @@ export interface DecisionHost {
 
 export function createDecisionActions(host: DecisionHost): DecisionActions {
   return {
-    setContinuityDecision: (signalID, status) => {
+    setContinuityDecision: (signalID, status, extra) => {
       const book = host.read()
       if (!book) return
       const existing = book.analysis?.continuity?.decisions ?? []
       const without = existing.filter(decision => decision.signal_id !== signalID)
       const decisions = status
-        ? [...without, { signal_id: signalID, status, decided_at: new Date().toISOString() }]
+        ? [...without, { signal_id: signalID, status, decided_at: new Date().toISOString(), ...extra }]
         : without
       host.apply({
         ...book,

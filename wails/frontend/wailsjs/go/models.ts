@@ -572,6 +572,9 @@ export namespace types {
 	    signal_id: string;
 	    status: string;
 	    decided_at?: string;
+	    speaker_character_id?: string;
+	    speaker_name?: string;
+	    fact_id?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new ContinuityDecision(source);
@@ -582,6 +585,9 @@ export namespace types {
 	        this.signal_id = source["signal_id"];
 	        this.status = source["status"];
 	        this.decided_at = source["decided_at"];
+	        this.speaker_character_id = source["speaker_character_id"];
+	        this.speaker_name = source["speaker_name"];
+	        this.fact_id = source["fact_id"];
 	    }
 	}
 	export class ContinuityData {

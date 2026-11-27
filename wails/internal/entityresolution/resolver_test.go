@@ -355,3 +355,33 @@ func BenchmarkResolveEntities(b *testing.B) {
 		resolver.ResolveEntities(mentions)
 	}
 }
+
+func TestResolveEntities_FullNameOutranksTitleConflict(t *testing.T) {
+	mentions := []Mention{
+		{ID: "m1", Text: "Detective Mira Corman", SentenceID: "s1", Chapter: 0, CharOffset: 100},
+		{ID: "m2", Text: "Dr. Mira Corman", SentenceID: "s2", Chapter: 1, CharOffset: 50},
+		{ID: "m3", Text: "Mira Corman", SentenceID: "s3", Chapter: 2, CharOffset: 75},
+	}
+	result := NewResolver().ResolveEntities(mentions)
+	if len(result.Entities) != 1 {
+		t.Errorf("expected 1 entity, got %d", len(result.Entities))
+		for i, e := range result.Entities {
+			t.Logf("entity %d: %s (aliases: %v)", i, e.Canonical, e.Aliases)
+		}
+		return
+	}
+	if len(result.Entities[0].MentionIDs) != 3 {
+		t.Errorf("expected 3 mentions, got %d", len(result.Entities[0].MentionIDs))
+	}
+}
+
+func TestResolveEntities_TitleConflictStillSplitsBareSurnames(t *testing.T) {
+	mentions := []Mention{
+		{ID: "m1", Text: "Detective Varga", SentenceID: "s1", Chapter: 0, CharOffset: 100},
+		{ID: "m2", Text: "Dr. Varga", SentenceID: "s2", Chapter: 1, CharOffset: 50},
+	}
+	result := NewResolver().ResolveEntities(mentions)
+	if len(result.Entities) != 2 {
+		t.Errorf("expected 2 entities for conflicting bare-surname titles, got %d", len(result.Entities))
+	}
+}

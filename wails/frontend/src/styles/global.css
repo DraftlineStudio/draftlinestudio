@@ -16626,3 +16626,16 @@ html, body, #root {
     width: 180px;
     flex-shrink: 0;
 }
+
+.continuity-speakers {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-top: 10px;
+}
+
+.continuity-speakers-label {
+    font-size: 11px;
+    color: var(--text-muted);
+}

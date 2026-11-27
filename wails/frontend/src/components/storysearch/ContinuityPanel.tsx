@@ -68,6 +68,19 @@ export default function ContinuityPanel({ book, onNavigate, onCounts }: Props) {
     if (next && selected.status !== status) setSelectedID(next.id)
   }
 
+  // Answering an ambiguous-dialogue question names its speaker; the next
+  // analysis run upgrades the ledger fact to the writer's attribution.
+  const attributeSpeaker = (name: string, index: number) => {
+    if (!selected) return
+    const next = signals.find(signal => signal.id !== selected.id && !signal.status)
+    setDecision(selected.id, 'attributed', {
+      speaker_character_id: selected.character_ids?.[index] ?? '',
+      speaker_name: name,
+      fact_id: selected.sources?.[0]?.evidence_id ?? '',
+    })
+    if (next) setSelectedID(next.id)
+  }
+
   const goToSource = (source: types.ContinuitySource) =>
     onNavigate(source.section as Section, source.section_index, source.text ?? '')
 
@@ -122,7 +135,7 @@ export default function ContinuityPanel({ book, onNavigate, onCounts }: Props) {
                 </span>
                 {signal.status && (
                   <b className={`continuity-issue-status ${signal.status}`}>
-                    {signal.status === 'reviewed' ? 'Reviewed' : 'Dismissed'}
+                    {signal.status === 'reviewed' ? 'Reviewed' : signal.status === 'attributed' ? 'Speaker set' : 'Dismissed'}
                   </b>
                 )}
               </button>
@@ -148,7 +161,7 @@ export default function ContinuityPanel({ book, onNavigate, onCounts }: Props) {
               <span className="continuity-where">{whereLabel(selected)} · {categoryLabel(selected.category)}</span>
               {selected.status && (
                 <span className={`continuity-decided-chip ${selected.status}`}>
-                  {selected.status === 'reviewed' ? 'Reviewed' : 'Dismissed'}
+                  {selected.status === 'reviewed' ? 'Reviewed' : selected.status === 'attributed' ? 'Speaker set' : 'Dismissed'}
                 </span>
               )}
               <div className="continuity-detail-spacer" />
@@ -170,6 +183,22 @@ export default function ContinuityPanel({ book, onNavigate, onCounts }: Props) {
                   >
                     <span className="continuity-card-label">{card.label}</span>
                     <em className="continuity-card-quote">“{card.source.text || `Open ${card.source.chapter_title}`}”</em>
+                  </button>
+                ))}
+              </div>
+            )}
+
+            {selected.kind === 'ambiguous-dialogue' && (selected.character_names?.length ?? 0) > 0 && (
+              <div className="continuity-speakers">
+                <span className="continuity-speakers-label">Who speaks it:</span>
+                {selected.character_names!.map((name, index) => (
+                  <button
+                    key={name}
+                    type="button"
+                    className="continuity-action"
+                    onClick={() => attributeSpeaker(name, index)}
+                  >
+                    {name}
                   </button>
                 ))}
               </div>

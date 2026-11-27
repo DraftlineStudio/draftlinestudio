@@ -201,17 +201,18 @@ func TitleGroups(titles []string) map[string]bool {
 }
 
 // GroupsCompatible reports whether two title-group sets can belong to the
-// same person. An empty set is compatible with anything; two non-empty sets
-// must not contain differing groups.
+// same person: an empty set is compatible with anything, and two non-empty
+// sets must share at least one group.
 func GroupsCompatible(a, b map[string]bool) bool {
-	for ga := range a {
-		for gb := range b {
-			if ga != gb {
-				return false
-			}
+	if len(a) == 0 || len(b) == 0 {
+		return true
+	}
+	for g := range a {
+		if b[g] {
+			return true
 		}
 	}
-	return true
+	return false
 }
 
 // honorificPattern matches a leading honorific followed by optional period.

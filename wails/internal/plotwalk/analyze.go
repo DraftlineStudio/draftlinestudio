@@ -67,8 +67,42 @@ func Analyze(book *types.BookData, chapters []types.ChapterItem, shouldAnalyze f
 		input := ChapterInput{Text: text, ChapterIndex: index, KnownPlaces: knownPlaces, Narrator: narrator}
 		result.Facts = append(result.Facts, ExtractChapter(input, roster)...)
 	}
+	applyAuthorSpeakers(book, result)
 	result.SuggestedNarrator, _ = SuggestNarrator(result.Facts)
 	return result
+}
+
+// applyAuthorSpeakers upgrades facts the writer has answered: an attributed
+// continuity decision names who speaks an ambiguous line, carried at full
+// confidence, and lapses with the fact ID when the prose changes.
+func applyAuthorSpeakers(book *types.BookData, result *types.PlotwalkData) {
+	if book.Analysis.Continuity == nil {
+		return
+	}
+	byFact := map[string]types.ContinuityDecision{}
+	for _, decision := range book.Analysis.Continuity.Decisions {
+		if decision.Status == "attributed" && decision.FactID != "" && decision.SpeakerName != "" {
+			byFact[decision.FactID] = decision
+		}
+	}
+	if len(byFact) == 0 {
+		return
+	}
+	for i := range result.Facts {
+		fact := &result.Facts[i]
+		decision, ok := byFact[fact.ID]
+		if !ok || !strings.HasPrefix(fact.Type, "speech.") {
+			continue
+		}
+		fact.Type = "speech.line"
+		fact.SubjectNames = []string{decision.SpeakerName}
+		if decision.SpeakerCharacterID != "" {
+			fact.SubjectIDs = []string{decision.SpeakerCharacterID}
+		}
+		fact.Qualifier = "author"
+		fact.Producer = "author:decision"
+		fact.Confidence = 1
+	}
 }
 
 // NarratorName resolves the assigned narrator's display name for a chapter:

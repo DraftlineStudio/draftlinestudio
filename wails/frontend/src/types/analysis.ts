@@ -222,8 +222,13 @@ export interface AnalysisData {
 
 export interface ContinuityDecision {
   signal_id: string
-  status: 'reviewed' | 'dismissed' | string
+  status: 'reviewed' | 'dismissed' | 'attributed' | string
   decided_at?: string
+  // An attributed answer names who speaks an ambiguous line; the fact tie
+  // lapses with the prose.
+  speaker_character_id?: string
+  speaker_name?: string
+  fact_id?: string
 }
 
 /** Only author decisions persist; the report itself is always rebuilt. */

@@ -177,6 +177,16 @@ func (ctx *ledgerContext) factSource(fact types.Fact) types.ContinuitySource {
 	return source
 }
 
+// chapterLabel names a chapter the way the writer counts: body chapters by
+// ordinal, front and back matter by their titles.
+func (ctx *ledgerContext) chapterLabel(chapterIndex int) string {
+	section, local := ctx.sectionOf(chapterIndex)
+	if section != "body" && chapterIndex >= 0 && chapterIndex < len(ctx.chapters) && ctx.chapters[chapterIndex].Title != "" {
+		return "\u201c" + ctx.chapters[chapterIndex].Title + "\u201d"
+	}
+	return "chapter " + strconv.Itoa(local+1)
+}
+
 // sectionOf maps a global chapter index back to its section and local index.
 func (ctx *ledgerContext) sectionOf(chapterIndex int) (string, int) {
 	switch {
@@ -236,7 +246,7 @@ func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
 		}
 		ids, names := ctx.characterRefs(candidates)
 		title := "Ambiguous speaker; candidates: " + strings.Join(candidates, ", ")
-		detail := fmt.Sprintf("This line in chapter %d carries no binding attribution, and %d characters hold presence facts in its scene. Review which of them speaks it.", fact.ChapterIndex+1, len(candidates))
+		detail := fmt.Sprintf("This line in %s carries no binding attribution, and %d characters hold presence facts in its scene. Review which of them speaks it.", ctx.chapterLabel(fact.ChapterIndex), len(candidates))
 		result = append(result, signal("ambiguous-dialogue", "dialogue", "review", title, detail, ids, names, []types.ContinuitySource{ctx.factSource(fact)}, .7))
 	}
 	return result
@@ -287,7 +297,7 @@ func ageConflictSignals(ctx *ledgerContext) []types.ContinuitySignal {
 				key := strconv.Itoa(low) + "\x00" + strconv.Itoa(high)
 				if !seen[key] {
 					seen[key] = true
-					title := fmt.Sprintf("%s is %d in chapter %d and %d in chapter %d", nameOf[id], ageI, facts[i].ChapterIndex+1, ageJ, facts[j].ChapterIndex+1)
+					title := fmt.Sprintf("%s is %d in %s and %d in %s", nameOf[id], ageI, ctx.chapterLabel(facts[i].ChapterIndex), ageJ, ctx.chapterLabel(facts[j].ChapterIndex))
 					detail := "Two age claims for the same character disagree, with no indexed time reference between them suggesting a flashback. If the story has not moved years forward or back, the ages may need reconciliation."
 					result = append(result, signal("age-conflict", "facts", "review", title, detail, []string{id}, []string{nameOf[id]}, []types.ContinuitySource{ctx.factSource(facts[i]), ctx.factSource(facts[j])}, .85))
 				}
@@ -361,7 +371,7 @@ func speaksWhileAbsentSignals(ctx *ledgerContext) []types.ContinuitySignal {
 		}
 		seen[key+"\x00"+character.ID] = true
 		title := subject + " speaks in a scene with no record of them present"
-		detail := fmt.Sprintf("A tagged line in chapter %d is attributed to %s, but no presence fact places them in that scene. Presence tracking can miss a quiet entrance, so this is an observation rather than a conflict.", fact.ChapterIndex+1, subject)
+		detail := fmt.Sprintf("A tagged line in %s is attributed to %s, but no presence fact places them in that scene. Presence tracking can miss a quiet entrance, so this is an observation rather than a conflict.", ctx.chapterLabel(fact.ChapterIndex), subject)
 		result = append(result, signal("speaks-while-absent", "characters", "info", title, detail, []string{character.ID}, []string{subject}, []types.ContinuitySource{ctx.factSource(fact)}, .6))
 	}
 	return result
@@ -401,7 +411,7 @@ func injuryConflictSignals(ctx *ledgerContext) []types.ContinuitySignal {
 				}
 				if !seen[partI] {
 					seen[partI] = true
-					title := fmt.Sprintf("%s's %s is %s in chapter %d and %s in chapter %d", nameOf[id], partI, sideI, facts[i].ChapterIndex+1, sideJ, facts[j].ChapterIndex+1)
+					title := fmt.Sprintf("%s's %s is %s in %s and %s in %s", nameOf[id], partI, sideI, ctx.chapterLabel(facts[i].ChapterIndex), sideJ, ctx.chapterLabel(facts[j].ChapterIndex))
 					detail := "Two injury claims name the same body part on opposite sides. If the character was not hurt twice, the side may need reconciliation."
 					result = append(result, signal("injury-conflict", "facts", "review", title, detail, []string{id}, []string{nameOf[id]}, []types.ContinuitySource{ctx.factSource(facts[i]), ctx.factSource(facts[j])}, .85))
 				}
@@ -453,7 +463,7 @@ func detailConflictSignals(ctx *ledgerContext) []types.ContinuitySignal {
 				if !seen[headI] {
 					seen[headI] = true
 					ids, names := ctx.characterRefs([]string{nameOf[key]})
-					title := fmt.Sprintf("%s's %s is %s in chapter %d and %s in chapter %d", nameOf[key], headI, modifierI, facts[i].ChapterIndex+1, modifierJ, facts[j].ChapterIndex+1)
+					title := fmt.Sprintf("%s's %s is %s in %s and %s in %s", nameOf[key], headI, modifierI, ctx.chapterLabel(facts[i].ChapterIndex), modifierJ, ctx.chapterLabel(facts[j].ChapterIndex))
 					detail := "Two descriptions of the same feature start from different colors or materials. If the place was not rebuilt or repainted, the details may need reconciliation."
 					result = append(result, signal("detail-conflict", "facts", "review", title, detail, ids, names, []types.ContinuitySource{ctx.factSource(facts[i]), ctx.factSource(facts[j])}, .75))
 				}
@@ -507,7 +517,7 @@ func formerNameSignals(ctx *ledgerContext) []types.ContinuitySignal {
 			}
 			seen[key] = true
 			title := fmt.Sprintf("%s is still called %s after the rename", alias.SubjectNames[0], alias.Object)
-			detail := fmt.Sprintf("Chapter %d establishes %s as a former name of %s, but chapter %d still uses it. A character using the old name can be deliberate, so this is only an observation.", alias.ChapterIndex+1, alias.Object, alias.SubjectNames[0], later.ChapterIndex+1)
+			detail := fmt.Sprintf("The rename appears in %s, but %s still uses %s for %s. A character using the old name can be deliberate, so this is only an observation.", ctx.chapterLabel(alias.ChapterIndex), ctx.chapterLabel(later.ChapterIndex), alias.Object, alias.SubjectNames[0])
 			result = append(result, signal("former-name", "facts", "info", title, detail, nil, nil, []types.ContinuitySource{ctx.factSource(alias), ctx.factSource(later)}, .6))
 			break
 		}

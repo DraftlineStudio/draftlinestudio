@@ -2,6 +2,15 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02806] - 2026-11-27
+
+### Added
+- Ambiguous dialogue questions can be answered by picking who speaks the line, and the answer carries into the analysis as established attribution.
+
+### Fixed
+- Characters sharing an identical full name under different titles now resolve as one person instead of duplicate codex cards.
+- Plot inspection text counts body chapters the way the writer does instead of including front matter.
+
 ## [1.1.02805] - 2026-11-27
 
 ### Added

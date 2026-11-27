@@ -60,3 +60,39 @@ func TestAnalyzeSeedsCanonFromPlaceEntities(t *testing.T) {
 		t.Fatalf("book-level canon did not resolve the reference: %+v", result.Facts)
 	}
 }
+
+func TestAuthorSpeakerDecisionUpgradesFact(t *testing.T) {
+	book := &types.BookData{Body: []types.ChapterItem{{
+		ID: "ch1", Type: "chapter",
+		Content: "<p>Mara entered with Quill and Keller.</p><p>“Enough of this.”</p>",
+	}}}
+	book.StoryBible.Characters = []types.Character{
+		{ID: "c-mara", Name: "Mara"}, {ID: "c-quill", Name: "Quill"}, {ID: "c-keller", Name: "Keller"},
+	}
+	first := Analyze(book, book.Body, nil)
+	var target string
+	for _, fact := range first.Facts {
+		if fact.Type == "speech.unattributed" {
+			target = fact.ID
+		}
+	}
+	if target == "" {
+		t.Fatalf("fixture produced no unattributed speech: %+v", first.Facts)
+	}
+	book.Analysis.Continuity = &types.ContinuityData{Decisions: []types.ContinuityDecision{{
+		SignalID: "continuity-test", Status: "attributed",
+		SpeakerCharacterID: "c-quill", SpeakerName: "Quill", FactID: target,
+	}}}
+	second := Analyze(book, book.Body, nil)
+	for _, fact := range second.Facts {
+		if fact.ID != target {
+			continue
+		}
+		if fact.Type != "speech.line" || fact.Qualifier != "author" || fact.Confidence != 1 ||
+			len(fact.SubjectNames) != 1 || fact.SubjectNames[0] != "Quill" {
+			t.Fatalf("decision not applied: %+v", fact)
+		}
+		return
+	}
+	t.Fatalf("decided fact vanished: %+v", second.Facts)
+}

@@ -207,12 +207,15 @@ func (reg *registry) match(m *Mention) []*regEntity {
 		if reg.mentionSeparated(m, e) {
 			continue
 		}
-		if !GroupsCompatible(mentionGroups, e.groups) {
-			continue
-		}
+		compatible := GroupsCompatible(mentionGroups, e.groups)
 		switch {
 		case e.variantSet[full]:
-			tiers[0] = append(tiers[0], e)
+			// An exact multi-token name outranks a title conflict: Dr. and
+			// Detective in front of the same full name are one person.
+			if compatible || len(m.Tokens) >= 2 {
+				tiers[0] = append(tiers[0], e)
+			}
+		case !compatible:
 		case reg.subsetMatch(m.Tokens, e):
 			tiers[1] = append(tiers[1], e)
 		case reg.nicknameMatch(m.Tokens, e):
