@@ -17,7 +17,7 @@ import (
 // Engine names the fact producers' behavior version; bump it with ANY
 // change to extraction results — cached chapters are reused verbatim while
 // it matches, so an unbumped change never reaches analyzed books.
-const Engine = "plotwalk-v7"
+const Engine = "plotwalk-v8"
 
 // ChapterInput locates a chapter in the book. The diagnostic CLI leaves
 // everything but Text zero. KnownPlaces are proper place names proven

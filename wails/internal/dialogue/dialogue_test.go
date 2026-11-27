@@ -405,3 +405,26 @@ func TestSelfIntroductionBindsSpeaker(t *testing.T) {
 	}
 	t.Fatal("self-introduction line not found")
 }
+
+func TestMidParagraphSpokeBeatBindsBothQuotes(t *testing.T) {
+	text := "The three of them stood by the ruined shed. Mara pointed at the mound of earth. Quill crossed his arms.\n\n" +
+		"“You truly mean to unearth that tractor?” Vera spoke for the first time that morning. “Would a generator not serve us better?”"
+	roster := []RosterEntry{{Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}, {Key: "vera", Name: "Vera"}}
+	for _, result := range AttributeChapter(text, roster) {
+		if result.Kind == "narration" {
+			continue
+		}
+		if result.Speaker != "vera" || !ledgerGradeTier(result.Tier) {
+			t.Fatalf("quote %.40q bound to %q at %q, want vera at a binding tier", result.Text, result.Speaker, result.Tier)
+		}
+	}
+}
+
+// ledgerGradeTier mirrors the continuity ledger's binding set.
+func ledgerGradeTier(tier string) bool {
+	switch tier {
+	case "tag", "adjacent-tag", "pretag", "trail":
+		return true
+	}
+	return false
+}

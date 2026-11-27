@@ -69,7 +69,7 @@ const TAG_VERBS = new Set([
   'cried', 'called', 'answered', 'added', 'continued', 'snapped', 'hissed',
   'growled', 'breathed', 'began', 'insisted', 'admitted', 'agreed',
   'demanded', 'offered', 'warned', 'told', 'repeated', 'echoed', 'managed',
-  'pressed', 'countered', 'blurted', 'stammered', 'sighed', 'laughed',
+  'pressed', 'countered', 'blurted', 'stammered', 'sighed', 'laughed', 'spoke',
 ])
 
 type Pronoun = 'he' | 'she' | 'they'

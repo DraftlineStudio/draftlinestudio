@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02821] - 2026-11-28
+
+### Fixed
+- A sentence like a name followed by spoke between two quotes now attributes both quotes to that speaker.
+
 ## [1.1.02820] - 2026-11-28
 
 ### Fixed

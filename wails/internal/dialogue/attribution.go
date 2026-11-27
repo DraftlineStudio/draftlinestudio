@@ -23,7 +23,7 @@ var tagVerbs = map[string]bool{
 	"demanded": true, "offered": true, "warned": true, "told": true,
 	"repeated": true, "echoed": true, "managed": true, "pressed": true,
 	"countered": true, "blurted": true, "stammered": true, "sighed": true,
-	"laughed": true,
+	"laughed": true, "spoke": true,
 }
 
 // A textblock containing only separator glyphs is a scene break.
