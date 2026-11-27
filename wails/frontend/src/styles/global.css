@@ -10717,6 +10717,29 @@ html, body, #root {
     font-size: 11px;
 }
 
+.chars-narrator-callout {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-shrink: 0;
+    margin: 10px 14px 0;
+    padding: 8px 10px;
+    border: 1px solid rgba(215, 168, 75, 0.35);
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.chars-narrator-callout span:first-child {
+    flex: 1;
+    min-width: 0;
+}
+
+.chars-narrator-callout .dialog-select {
+    width: auto;
+    flex-shrink: 0;
+}
+
 .chars-row.selected .chars-name {
     color: var(--text-primary, #DFE1E5);
 }

@@ -60,6 +60,10 @@ export interface StoryBible {
   characters: Character[]
   plot_notes: string
   timeline: string
+  // First-person narration: whose voice "I" is, book-wide, with optional
+  // per-chapter overrides for multi-POV books (chapter ID → character ID).
+  narrator_character_id?: string
+  chapter_narrators?: Record<string, string>
 }
 
 // Read Aloud cast: whether cast mode is on for this book and which TTS voice

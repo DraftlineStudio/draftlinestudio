@@ -176,6 +176,34 @@ export interface RelationshipGraphData {
   edges: RelationshipEdge[]
 }
 
+// One provable atomic statement from the fact ledger (plotwalk engine).
+export interface PlotwalkFact {
+  id: string
+  type: string
+  chapter_index?: number
+  section?: string
+  section_index?: number
+  paragraph_index?: number
+  sentence_index?: number
+  start_offset?: number
+  end_offset?: number
+  subject_ids?: string[]
+  subject_names?: string[]
+  object?: string
+  qualifier?: string
+  confidence?: number
+  producer?: string
+}
+
+// The persisted fact ledger; rebuilt per analysis run, cached per chapter.
+export interface PlotwalkData {
+  engine?: string
+  version?: number
+  chapter_hashes?: Record<number, string>
+  facts?: PlotwalkFact[]
+  suggested_narrator?: string
+}
+
 // Future-proof container for analysis results
 export interface AnalysisData {
   entity_resolution?: EntityData
@@ -185,6 +213,7 @@ export interface AnalysisData {
   continuity?: ContinuityData
   dialogue?: DialogueData
   style?: StyleData
+  plotwalk?: PlotwalkData
   // Future analysis types:
   // plot_analysis?: PlotAnalysisData
   // theme_analysis?: ThemeAnalysisData

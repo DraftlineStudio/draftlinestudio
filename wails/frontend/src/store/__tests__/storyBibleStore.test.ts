@@ -68,6 +68,34 @@ describe('storyBibleStore character CRUD', () => {
     const updated = useStoryBibleStore.getState().deleteCharacter(book, 'c1')
     expect(updated.story_bible!.characters).toHaveLength(0)
   })
+
+  it('deleteCharacter clears a narrator assignment pointing at the deleted character', () => {
+    const book = makeBook({
+      story_bible: {
+        characters: [makeCharacter(), makeCharacter({ id: 'c2', name: 'Hanlon' })],
+        plot_notes: '',
+        timeline: '',
+        narrator_character_id: 'c1',
+        chapter_narrators: { ch1: 'c1', ch2: 'c2' },
+      },
+    })
+    const updated = useStoryBibleStore.getState().deleteCharacter(book, 'c1')
+    expect(updated.story_bible!.narrator_character_id).toBeUndefined()
+    expect(updated.story_bible!.chapter_narrators).toEqual({ ch2: 'c2' })
+  })
+
+  it('deleteCharacter keeps a narrator assignment pointing at someone else', () => {
+    const book = makeBook({
+      story_bible: {
+        characters: [makeCharacter(), makeCharacter({ id: 'c2', name: 'Hanlon' })],
+        plot_notes: '',
+        timeline: '',
+        narrator_character_id: 'c2',
+      },
+    })
+    const updated = useStoryBibleStore.getState().deleteCharacter(book, 'c1')
+    expect(updated.story_bible!.narrator_character_id).toBe('c2')
+  })
 })
 
 describe('applyCharacterDecision (entity resolution)', () => {

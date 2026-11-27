@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.0.02788] - 2026-11-27
+
+### Added
+- The Character Codex now notices first-person stories, asks who the narrator is, and counts the narrator's scenes and relationships.
+
 ## [1.0.02787] - 2026-10-29
 
 ### Fixed

@@ -8,6 +8,7 @@ import { hexToRgba } from '../../utils/accentColor'
 import { confirmedCharacterIds, confirmedEvents, confirmedRelationships, isConfirmedCharacter } from '../../utils/characterStatus'
 import type { BookData, Character, CharacterRole, CharacterEvent, MentionRecord } from '../../types/draftline'
 import CharacterInterweave from './CharacterInterweave'
+import NarratorCallout from './NarratorCallout'
 
 import { allChapters, chapterName, cellAlpha, chapterLocation, takeCharacterFocus } from './shared'
 import { htmlToText } from '../../utils/textUtils'
@@ -145,6 +146,17 @@ export default function CharactersView() {
     if (updated) updateBook(updated)
   }
 
+  // Assigning the narrator re-detects immediately so "I" starts counting as
+  // their mentions.
+  const assignNarrator = async (characterId: string) => {
+    if (!book || !characterId) return
+    updateBook({
+      ...book,
+      story_bible: { characters: [], plot_notes: '', timeline: '', ...book.story_bible, narrator_character_id: characterId },
+    })
+    await detect()
+  }
+
   const pickRow = (id: string) => {
     setSelectedId(id)
     setEditing(false)
@@ -190,6 +202,8 @@ export default function CharactersView() {
           </button>
         </div>
       </header>
+
+      <NarratorCallout book={book} characters={characters} busy={busy} onAssign={id => void assignNarrator(id)} />
 
       <div className="chars-body">
         <div className="chars-main">

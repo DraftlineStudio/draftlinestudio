@@ -64,7 +64,15 @@ export const useStoryBibleStore = create<StoryBibleStore>((set, get) => ({
   deleteCharacter: (book, id) => {
     const bible: StoryBible = book.story_bible ?? { characters: [], plot_notes: '', timeline: '' }
     const char = bible.characters.find(candidate => candidate.id === id)
-    const updated = { ...book, story_bible: { ...bible, characters: bible.characters.filter(c => c.id !== id) } }
+    const next: StoryBible = { ...bible, characters: bible.characters.filter(c => c.id !== id) }
+    // A narrator assignment pointing at a deleted character would silently
+    // stop mention synthesis, so it goes with them.
+    if (next.narrator_character_id === id) delete next.narrator_character_id
+    if (next.chapter_narrators) {
+      const kept = Object.entries(next.chapter_narrators).filter(([, cid]) => cid !== id)
+      next.chapter_narrators = kept.length ? Object.fromEntries(kept) : undefined
+    }
+    const updated = { ...book, story_bible: next }
     return char?.is_auto_detected ? applyCharacterDecision(updated, char, 'rejected') : updated
   },
 

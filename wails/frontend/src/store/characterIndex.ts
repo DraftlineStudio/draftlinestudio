@@ -93,6 +93,8 @@ export function createCharacterIndexActions(host: CharacterIndexHost): Character
           characters: [],
           plot_notes: book.story_bible?.plot_notes || '',
           timeline: book.story_bible?.timeline || '',
+          narrator_character_id: undefined,
+          chapter_narrators: undefined,
         },
         analysis: { ...book.analysis, entity_resolution: undefined, relationships: undefined, evidence: undefined },
       })

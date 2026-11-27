@@ -284,6 +284,84 @@ export namespace types {
 	        this.error = source["error"];
 	    }
 	}
+	export class Fact {
+	    id: string;
+	    type: string;
+	    chapter_index: number;
+	    section?: string;
+	    section_index?: number;
+	    paragraph_index: number;
+	    sentence_index: number;
+	    start_offset: number;
+	    end_offset: number;
+	    subject_ids?: string[];
+	    subject_names?: string[];
+	    object?: string;
+	    qualifier?: string;
+	    confidence: number;
+	    producer?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new Fact(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.id = source["id"];
+	        this.type = source["type"];
+	        this.chapter_index = source["chapter_index"];
+	        this.section = source["section"];
+	        this.section_index = source["section_index"];
+	        this.paragraph_index = source["paragraph_index"];
+	        this.sentence_index = source["sentence_index"];
+	        this.start_offset = source["start_offset"];
+	        this.end_offset = source["end_offset"];
+	        this.subject_ids = source["subject_ids"];
+	        this.subject_names = source["subject_names"];
+	        this.object = source["object"];
+	        this.qualifier = source["qualifier"];
+	        this.confidence = source["confidence"];
+	        this.producer = source["producer"];
+	    }
+	}
+	export class PlotwalkData {
+	    engine: string;
+	    version: number;
+	    chapter_hashes: Record<number, string>;
+	    facts: Fact[];
+	    suggested_narrator?: string;
+	
+	    static createFrom(source: any = {}) {
+	        return new PlotwalkData(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.engine = source["engine"];
+	        this.version = source["version"];
+	        this.chapter_hashes = source["chapter_hashes"];
+	        this.facts = this.convertValues(source["facts"], Fact);
+	        this.suggested_narrator = source["suggested_narrator"];
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class StyleDecision {
 	    finding_id: string;
 	    status: string;
@@ -1122,6 +1200,7 @@ export namespace types {
 	    continuity?: ContinuityData;
 	    dialogue?: DialogueData;
 	    style?: StyleData;
+	    plotwalk?: PlotwalkData;
 	    version?: number;
 	
 	    static createFrom(source: any = {}) {
@@ -1137,6 +1216,7 @@ export namespace types {
 	        this.continuity = this.convertValues(source["continuity"], ContinuityData);
 	        this.dialogue = this.convertValues(source["dialogue"], DialogueData);
 	        this.style = this.convertValues(source["style"], StyleData);
+	        this.plotwalk = this.convertValues(source["plotwalk"], PlotwalkData);
 	        this.version = source["version"];
 	    }
 	
@@ -2108,6 +2188,8 @@ export namespace types {
 	    characters: Character[];
 	    plot_notes: string;
 	    timeline: string;
+	    narrator_character_id?: string;
+	    chapter_narrators?: Record<string, string>;
 	
 	    static createFrom(source: any = {}) {
 	        return new StoryBible(source);
@@ -2118,6 +2200,8 @@ export namespace types {
 	        this.characters = this.convertValues(source["characters"], Character);
 	        this.plot_notes = source["plot_notes"];
 	        this.timeline = source["timeline"];
+	        this.narrator_character_id = source["narrator_character_id"];
+	        this.chapter_narrators = source["chapter_narrators"];
 	    }
 	
 		convertValues(a: any, classs: any, asMap: boolean = false): any {
@@ -3099,6 +3183,7 @@ export namespace types {
 	}
 	
 	
+	
 	export class FullAnalysisResult {
 	    success: boolean;
 	    error?: string;
@@ -3348,6 +3433,7 @@ export namespace types {
 		    return a;
 		}
 	}
+	
 	
 	
 	
