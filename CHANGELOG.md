@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02805] - 2026-11-27
+
+### Added
+- The narrator prompt can create a new character on the spot, so a rarely named narrator still gets scenes and relationships.
+
 ## [1.1.02804] - 2026-11-27
 
 ### Changed

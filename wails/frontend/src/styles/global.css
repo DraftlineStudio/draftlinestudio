@@ -16621,3 +16621,8 @@ html, body, #root {
     font-weight: 600;
     color: var(--accent);
 }
+
+.chars-narrator-callout .chars-narrator-name {
+    width: 180px;
+    flex-shrink: 0;
+}

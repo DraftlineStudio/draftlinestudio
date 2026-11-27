@@ -146,6 +146,15 @@ export default function CharactersView() {
     await detect()
   }
 
+  // A rarely named narrator may never be detected: create them on the spot
+  // so indexing can start matching the name and crediting their narration.
+  const assignNewNarrator = async (name: string) => {
+    if (!book || !name) return
+    const created = { id: `char-manual-${Date.now()}`, name, role: 'supporting', description: '', notes: '' } as Character
+    addCharacter(created)
+    await assignNarrator(created.id)
+  }
+
   const clearNarrator = async () => {
     if (!book?.story_bible) return
     updateBook({
@@ -222,7 +231,13 @@ export default function CharactersView() {
         </div>
       )}
 
-      <NarratorCallout book={book} characters={characters} busy={busy} onAssign={id => void assignNarrator(id)} />
+      <NarratorCallout
+        book={book}
+        characters={characters}
+        busy={busy}
+        onAssign={id => void assignNarrator(id)}
+        onAssignNew={name => void assignNewNarrator(name)}
+      />
 
       <div className="chars-body">
         <div className="chars-main">
