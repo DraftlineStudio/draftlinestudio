@@ -217,7 +217,8 @@ export default function CharactersView() {
           ) : (
             <span>a character no longer in the codex</span>
           )}
-          <button className="ai-link-btn" onClick={() => void clearNarrator()}>Clear</button>
+          <span style={{ flex: 1 }} />
+          <button className="tool-card-btn secondary" onClick={() => void clearNarrator()}>Clear narrator</button>
         </div>
       )}
 

@@ -10837,33 +10837,37 @@ html, body, #root {
 }
 
 .chars-narrator-callout {
-    flex-shrink: 0;
-    margin: 10px 14px 0;
-    padding: 8px 10px;
-    border: 1px solid rgba(215, 168, 75, 0.35);
-    border-radius: 4px;
-    color: var(--text-muted);
-    font-size: 11px;
-}
-
-.chars-narrator-text {
-    margin-bottom: 8px;
-}
-
-.chars-narrator-actions {
     display: flex;
     align-items: center;
     flex-wrap: wrap;
     gap: 10px;
+    flex-shrink: 0;
+    padding: 8px 14px;
+    background: var(--bg-chrome, #1A1B1E);
+    border-bottom: 1px solid var(--border, #323438);
+    border-left: 3px solid rgba(215, 168, 75, 0.8);
+    color: var(--text-primary);
+    font-size: 12px;
+}
+
+.chars-narrator-text {
+    margin-right: auto;
 }
 
 /* .ai-link-btn is a full-width block for stacked lists; inline it wherever
    the narrator surfaces lay buttons in a row. */
-.chars-narrator-actions .ai-link-btn,
 .chars-narrator-strip .ai-link-btn,
 .chars-narrator-meta .ai-link-btn {
     display: inline-block;
     width: auto;
+    flex: none;
+}
+
+.chars-narrator-callout .tool-card-btn,
+.chars-narrator-strip .tool-card-btn {
+    width: auto;
+    padding: 0 12px;
+    white-space: nowrap;
     flex: none;
 }
 
@@ -10877,12 +10881,15 @@ html, body, #root {
     align-items: center;
     gap: 8px;
     flex-shrink: 0;
-    margin: 10px 14px 0;
-    padding: 6px 10px;
-    border: 1px solid var(--border, #323438);
-    border-radius: 4px;
-    color: var(--text-muted);
-    font-size: 11px;
+    padding: 6px 14px;
+    background: var(--bg-chrome, #1A1B1E);
+    border-bottom: 1px solid var(--border, #323438);
+    color: var(--text-secondary);
+    font-size: 12px;
+}
+
+.chars-narrator-strip .ai-link-btn {
+    color: var(--accent, #7A9E7E);
 }
 
 .chars-narrator-badge {

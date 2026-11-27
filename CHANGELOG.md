@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02804] - 2026-11-27
+
+### Changed
+- The narrator prompt and narrator strip now match the app chrome, with proper buttons instead of faint text links.
+
 ## [1.1.02803] - 2026-11-27
 
 ### Fixed

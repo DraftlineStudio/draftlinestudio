@@ -22,31 +22,29 @@ export default function NarratorCallout({ book, characters, busy, onAssign }: Pr
   const chosen = choice && characters.some(c => c.id === choice) ? choice : null
   const picked = chosen ?? prompt.character?.id ?? ''
   return (
-    <div className="chars-narrator-callout">
-      <div className="chars-narrator-text">
+    <div className="chars-narrator-callout" title="Assigning the narrator credits “I” with scenes and relationships">
+      <span className="chars-narrator-text">
         This story reads as first-person
-        {prompt.character ? ` — it sounds like ${prompt.character.name} is telling it.` : '. Who is telling it?'}
-        {' '}
-        {characters.length
-          ? 'Assigning the narrator credits “I” with scenes and relationships.'
-          : 'Detect or add your characters first, then come back to assign the narrator.'}
-      </div>
-      <div className="chars-narrator-actions">
-        {characters.length > 0 && (
-          <>
-            <select className="dialog-select" aria-label="Narrator" value={picked} onChange={e => setChoice(e.target.value)}>
-              <option value="">Choose the narrator…</option>
-              {characters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-            <button className="ai-link-btn" disabled={busy || !picked} onClick={() => onAssign(picked)}>
-              Set narrator
-            </button>
-          </>
-        )}
-        <button className="ai-link-btn" onClick={() => dismissObservation(book, narratorPromptKey(prompt.suggested))}>
-          Not now
-        </button>
-      </div>
+        {prompt.character
+          ? ` — it sounds like ${prompt.character.name} is telling it.`
+          : characters.length
+            ? ' — who is telling it?'
+            : ' — detect or add your characters, then assign the narrator.'}
+      </span>
+      {characters.length > 0 && (
+        <>
+          <select className="dialog-select" aria-label="Narrator" value={picked} onChange={e => setChoice(e.target.value)}>
+            <option value="">Choose the narrator…</option>
+            {characters.map(c => <option key={c.id} value={c.id}>{c.name}</option>)}
+          </select>
+          <button className="tool-card-btn" disabled={busy || !picked} onClick={() => onAssign(picked)}>
+            Set narrator
+          </button>
+        </>
+      )}
+      <button className="tool-card-btn secondary" onClick={() => dismissObservation(book, narratorPromptKey(prompt.suggested))}>
+        Not now
+      </button>
     </div>
   )
 }
