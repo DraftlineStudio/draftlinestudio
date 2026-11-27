@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02811] - 2026-11-27
+
+### Fixed
+- Books analyzed on the last few builds recompute their dialogue and fact data instead of reusing results from before the recent attribution fixes.
+
 ## [1.1.02810] - 2026-11-27
 
 ### Fixed
