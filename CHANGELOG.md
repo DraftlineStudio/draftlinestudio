@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02797] - 2026-11-27
+
+### Fixed
+- Large and Larger interface sizes fill the window instead of shrinking into a corner.
+
 ## [1.1.02796] - 2026-11-27
 
 ### Fixed

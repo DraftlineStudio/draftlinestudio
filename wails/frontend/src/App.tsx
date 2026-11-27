@@ -210,10 +210,23 @@ export default function App() {
     else document.body.removeAttribute('data-colorblind')
   }, [settings.colorblind_mode])
 
-  // Interface size rides on <body> so the zoom covers every surface at once
+  // Interface size rides on <body> so the zoom covers every surface at once.
+  // The shell height is measured in window pixels and divided by the factor,
+  // because percentage and viewport lengths resolve inconsistently inside a
+  // zoom across webview engines.
   useEffect(() => {
-    if (settings.ui_scale && settings.ui_scale !== 'normal') document.body.setAttribute('data-ui-scale', settings.ui_scale)
-    else document.body.removeAttribute('data-ui-scale')
+    const factors: Record<string, number> = { compact: 0.9, large: 1.12, larger: 1.25 }
+    const factor = factors[settings.ui_scale]
+    if (!factor) {
+      document.body.removeAttribute('data-ui-scale')
+      document.documentElement.style.removeProperty('--ui-window-height')
+      return
+    }
+    document.body.setAttribute('data-ui-scale', settings.ui_scale)
+    const apply = () => document.documentElement.style.setProperty('--ui-window-height', `${window.innerHeight / factor}px`)
+    apply()
+    window.addEventListener('resize', apply)
+    return () => window.removeEventListener('resize', apply)
   }, [settings.ui_scale])
 
   // High contrast rides on <body> the same way
