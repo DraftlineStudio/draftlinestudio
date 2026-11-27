@@ -719,6 +719,8 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		blockStart = blockEnd
 	}
 
+	applyTrail(out, sentences, scans)
+
 	return out, scans
 }
 

@@ -22,7 +22,7 @@ var backwardTimeCues = map[string]bool{"ago": true, "earlier": true, "before": t
 
 // ledgerBindingTiers are attribution tiers trusted to bind a spoken line to
 // its speaker (the plotwalk producer's own notion of binding).
-var ledgerBindingTiers = map[string]bool{"tag": true, "adjacent-tag": true, "pretag": true}
+var ledgerBindingTiers = map[string]bool{"tag": true, "adjacent-tag": true, "pretag": true, "trail": true}
 
 // detailModifiers is the closed contradiction-prone lexicon for entity.detail
 // comparisons, mapping each color or material word to a normalized form so

@@ -1,4 +1,5 @@
 // Per-sentence speaker attribution for Read Aloud cast mode. Pure module —
+import { applyTrail } from './trail'
 // no store imports, no editor types — so it unit-tests like segmentation.ts.
 //
 // Input is the full chapter's sentences (collectSentences output: text plus
@@ -28,7 +29,7 @@ export interface RosterEntry {
 }
 
 export type SentenceKind = 'narration' | 'dialogue' | 'mixed'
-export type Confidence = 'tag' | 'adjacent-tag' | 'pretag' | 'continuation' | 'nearby' | 'alternation' | 'none'
+export type Confidence = 'tag' | 'adjacent-tag' | 'pretag' | 'trail' | 'continuation' | 'nearby' | 'alternation' | 'none'
 
 export interface AttributedSentence {
   from: number // join key back to DocSentence.from
@@ -80,7 +81,7 @@ const MIXED_UNQUOTED_CHARS = 15
 const OPENERS: Record<string, string> = { '“': '”', '«': '»', '"': '"' }
 
 // A textblock containing only separator glyphs is a scene break.
-const SCENE_SEPARATOR = /^[\s*\-–—~•#_.]+$/
+export const SCENE_SEPARATOR = /^[\s*\-–—~•#_.]+$/
 
 function isStraightQuoteOpener(prev: string | null): boolean {
   return prev === null || /[\s([—–-]/.test(prev)
@@ -765,6 +766,8 @@ export function attributeSpeakers(
     }
     blockStart = blockEnd
   }
+
+  applyTrail(out, sentences)
 
   for (const attributed of out) {
     lineCounts.set(attributed.speaker, (lineCounts.get(attributed.speaker) ?? 0) + 1)

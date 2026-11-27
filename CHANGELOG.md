@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02817] - 2026-11-28
+
+### Fixed
+- Back and forth dialogue bracketed by tags from two speakers now follows the conversational trail, so untagged replies in an interview stop being flagged as ambiguous.
+
 ## [1.1.02816] - 2026-11-28
 
 ### Fixed

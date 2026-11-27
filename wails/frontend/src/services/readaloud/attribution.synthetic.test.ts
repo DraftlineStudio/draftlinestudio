@@ -188,7 +188,8 @@ describe('attributeSpeakers', () => {
     )
     const result = attributeSpeakers(input, ROSTER)
     expect(result.sentences.map(s => s.speaker)).toEqual([RENEE, MARCUS, RENEE])
-    expect(result.sentences[2].confidence).toBe('alternation')
+    // The bracketed-alternation pass upgrades the ride to trail grade.
+    expect(result.sentences[2].confidence).toBe('trail')
   })
 
   it('sends untagged dialogue to unknown when no rule applies', () => {

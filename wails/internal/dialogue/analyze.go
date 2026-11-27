@@ -22,7 +22,7 @@ import (
 // Engine names the attributor's behavior version; bump it with ANY change
 // to attribution results — cached chapters are reused verbatim while it
 // matches, so an unbumped change never reaches analyzed books.
-const Engine = "attribution-v4"
+const Engine = "attribution-v5"
 
 var confidenceByTier = map[string]float64{
 	"tag":          0.95,
@@ -30,6 +30,7 @@ var confidenceByTier = map[string]float64{
 	"pretag":       0.75,
 	"nearby":       0.60,
 	"continuation": 0.55,
+	"trail":        0.80,
 	"alternation":  0.40,
 	"none":         0,
 }

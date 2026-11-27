@@ -365,3 +365,28 @@ func TestEliminationBindsInLargerCastWhenOneRemains(t *testing.T) {
 		}
 	}
 }
+
+func TestBracketedAlternationRidesTheTrail(t *testing.T) {
+	text := "Mara entered with Quill and Keller behind her. Keller gave his report first.\n\n" +
+		"“You answered the call,” Keller said.\n\n“Yes, sir.”\n\n“Around midnight?”\n\n“Yes, sir.”\n\n" +
+		"“And the line was dead,” Keller said.\n\n“That is not possible,” Varga said.\n\n“It is tonight.”"
+	roster := []RosterEntry{{Key: "keller", Name: "Keller"}, {Key: "varga", Name: "Varga"}, {Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}}
+	results := AttributeChapter(text, roster)
+	wants := map[string]string{
+		"Yes, sir.":           "varga",
+		"Around midnight?":    "keller",
+		"It is tonight.":      "keller",
+	}
+	for _, result := range results {
+		for fragment, want := range wants {
+			if strings.Contains(result.Text, fragment) {
+				if result.Speaker != want {
+					t.Fatalf("%q bound to %q (tier %s), want %q", fragment, result.Speaker, result.Tier, want)
+				}
+				if result.Tier != "trail" && result.Tier != "tag" {
+					t.Fatalf("%q tier %q not trail-grade", fragment, result.Tier)
+				}
+			}
+		}
+	}
+}
