@@ -10857,6 +10857,16 @@ html, body, #root {
     gap: 10px;
 }
 
+/* .ai-link-btn is a full-width block for stacked lists; inline it wherever
+   the narrator surfaces lay buttons in a row. */
+.chars-narrator-actions .ai-link-btn,
+.chars-narrator-strip .ai-link-btn,
+.chars-narrator-meta .ai-link-btn {
+    display: inline-block;
+    width: auto;
+    flex: none;
+}
+
 .chars-narrator-callout .dialog-select {
     width: 200px;
     flex-shrink: 0;

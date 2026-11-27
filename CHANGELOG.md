@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02803] - 2026-11-27
+
+### Fixed
+- The narrator prompt's buttons sit beside the dropdown instead of each stretching across its own centered line.
+
 ## [1.1.02802] - 2026-11-27
 
 ### Added
