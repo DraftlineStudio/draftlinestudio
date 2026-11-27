@@ -2,6 +2,14 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02800] - 2026-11-27
+
+### Added
+- The codex marks the narrator with a badge, and any character card can set or clear the narrator.
+
+### Fixed
+- The narrator prompt arranges its message and controls on two tidy rows.
+
 ## [1.1.02799] - 2026-11-27
 
 ### Fixed
