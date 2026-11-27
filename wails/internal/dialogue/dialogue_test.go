@@ -325,3 +325,24 @@ func TestTiedGenderEvidenceBindsNobody(t *testing.T) {
 		}
 	}
 }
+
+func TestChapterRosterNarrowsSharedNamesToThoseNamedHere(t *testing.T) {
+	roster := []RosterEntry{
+		{Key: "marcus webb", Name: "Marcus Webb", Aliases: []string{"Webb"}},
+		{Key: "sarah webb", Name: "Sarah Webb", Aliases: []string{"Webb"}},
+	}
+	text := "Marcus Webb lowered his gaze at the door.\n\n“Enough,” Webb said."
+	results := AttributeChapter(text, roster)
+	for _, result := range results {
+		if strings.Contains(result.Text, "Enough") && (result.Speaker != "marcus webb" || result.Tier != "tag") {
+			t.Fatalf("unique-in-chapter surname did not bind: %+v", result)
+		}
+	}
+
+	both := "Marcus Webb faced Sarah Webb across the desk.\n\n“Enough,” Webb said."
+	for _, result := range AttributeChapter(both, roster) {
+		if strings.Contains(result.Text, "Enough") && result.Tier == "tag" {
+			t.Fatalf("shared surname bound at tag strength with both present: %+v", result)
+		}
+	}
+}

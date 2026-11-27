@@ -56,7 +56,7 @@ func TestAmbiguousDialogueFlagsThreePresentCandidates(t *testing.T) {
 	altStart, altEnd := at("“Fine.”")
 	book.Analysis.Plotwalk.Facts = []types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, maraStart, maraEnd, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, quillStart, quillEnd, []string{"Quill"}, "", "named"),
+		ledgerFact("f-quill", "presence.mention", 0, quillStart, quillEnd, []string{"Quill"}, "", "speaker"),
 		ledgerFact("f-keller", "presence.enter", 0, kellerStart, kellerEnd, []string{"Keller"}, "", ""),
 		ledgerFact("f-line", "speech.unattributed", 0, lineStart, lineEnd, nil, "", "none"),
 		ledgerFact("f-alt", "speech.line", 0, altStart, altEnd, []string{"Mara"}, "", "alternation"),
@@ -98,7 +98,7 @@ func TestAmbiguousDialogueStaysSilentWithTwoPresent(t *testing.T) {
 func TestAmbiguousDialogueBucketsPresenceByScene(t *testing.T) {
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "named"),
+		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
 		ledgerFact("f-keller", "presence.enter", 0, 20, 26, []string{"Keller"}, "", ""),
 		ledgerFact("f-break", "scene.break", 0, 40, 45, nil, "", ""),
 		ledgerFact("f-line", "speech.unattributed", 0, 50, 60, nil, "", "none"),
@@ -138,7 +138,7 @@ func TestAgeConflictStaysSilentAcrossBackwardTimeCue(t *testing.T) {
 func TestSpeaksWhileAbsentObservation(t *testing.T) {
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "named"),
+		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
 		ledgerFact("f-line", "speech.line", 0, 30, 40, []string{"Keller"}, "", "tag"),
 	})
 	item := assertSignal(t, Build(book), "speaks-while-absent")
@@ -402,7 +402,7 @@ func TestLedgerFamiliesSkipStaleChapters(t *testing.T) {
 	lineStart, lineEnd := at("“Enough of this.”")
 	book.Analysis.Plotwalk.Facts = []types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, maraStart, maraEnd, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, quillStart, quillEnd, []string{"Quill"}, "", "named"),
+		ledgerFact("f-quill", "presence.mention", 0, quillStart, quillEnd, []string{"Quill"}, "", "speaker"),
 		ledgerFact("f-keller", "presence.enter", 0, kellerStart, kellerEnd, []string{"Keller"}, "", ""),
 		ledgerFact("f-line", "speech.unattributed", 0, lineStart, lineEnd, nil, "", "none"),
 	}
@@ -420,4 +420,15 @@ func TestLedgerFamiliesSkipStaleChapters(t *testing.T) {
 		t.Fatalf("expected success with a current ledger, got %q", report.Error)
 	}
 	assertSignal(t, report, "ambiguous-dialogue")
+}
+
+func TestAmbiguousDialogueIgnoresDiscussedCharacters(t *testing.T) {
+	// Two people talk; a third is only mentioned in narration recollection.
+	book := ledgerBook([]types.Fact{
+		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
+		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		ledgerFact("f-keller", "presence.mention", 0, 20, 26, []string{"Keller"}, "", "named"),
+		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
+	})
+	assertNoSignal(t, Build(book), "ambiguous-dialogue")
 }

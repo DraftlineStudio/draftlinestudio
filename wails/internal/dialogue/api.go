@@ -50,7 +50,7 @@ func AttributeChapter(text string, roster []RosterEntry) []SentenceResult {
 	if len(sentences) == 0 {
 		return nil
 	}
-	attributed, scans := attributeSpeakers(sentences, roster)
+	attributed, scans := attributeSpeakers(sentences, ChapterRoster(text, roster))
 	results := make([]SentenceResult, len(sentences))
 	for i, sent := range sentences {
 		results[i] = SentenceResult{

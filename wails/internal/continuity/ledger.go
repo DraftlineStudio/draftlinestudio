@@ -202,10 +202,23 @@ func (ctx *ledgerContext) sectionOf(chapterIndex int) (string, int) {
 // presenceByScene lists the distinct subjects holding presence facts in each
 // scene, in reading order.
 func (ctx *ledgerContext) presenceByScene() map[string][]string {
+	return ctx.subjectsByScene(sceneParticipant)
+}
+
+// rawPresenceByScene lists every subject holding any presence fact per scene,
+// the loose set speaks-while-absent checks against — being mentioned is
+// enough to not be "absent".
+func (ctx *ledgerContext) rawPresenceByScene() map[string][]string {
+	return ctx.subjectsByScene(func(fact types.Fact) bool {
+		return strings.HasPrefix(fact.Type, "presence.")
+	})
+}
+
+func (ctx *ledgerContext) subjectsByScene(keep func(types.Fact) bool) map[string][]string {
 	result := map[string][]string{}
 	seen := map[string]bool{}
 	for _, fact := range ctx.facts {
-		if !strings.HasPrefix(fact.Type, "presence.") || len(fact.SubjectNames) == 0 {
+		if !keep(fact) || len(fact.SubjectNames) == 0 {
 			continue
 		}
 		key := ctx.sceneKey(fact)
@@ -217,6 +230,21 @@ func (ctx *ledgerContext) presenceByScene() map[string][]string {
 		result[key] = append(result[key], fact.SubjectNames[0])
 	}
 	return result
+}
+
+// sceneParticipant reports whether a fact proves its subject takes part in
+// the scene: entering, leaving, or speaking. A bare narration mention can be
+// recollection of someone far away — being talked about is not being there.
+func sceneParticipant(fact types.Fact) bool {
+	switch fact.Type {
+	case "presence.enter", "presence.exit":
+		return true
+	case "presence.mention":
+		return fact.Qualifier == "speaker"
+	case "speech.line":
+		return true
+	}
+	return false
 }
 
 // presentInScene reports whether a subject (or the character it resolves to)
@@ -246,7 +274,7 @@ func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
 		}
 		ids, names := ctx.characterRefs(candidates)
 		title := "Ambiguous speaker; candidates: " + strings.Join(candidates, ", ")
-		detail := fmt.Sprintf("This line in %s carries no binding attribution, and %d characters hold presence facts in its scene. Review which of them speaks it.", ctx.chapterLabel(fact.ChapterIndex), len(candidates))
+		detail := fmt.Sprintf("This line in %s carries no binding attribution, and %d characters take part in its scene. Review which of them speaks it.", ctx.chapterLabel(fact.ChapterIndex), len(candidates))
 		result = append(result, signal("ambiguous-dialogue", "dialogue", "review", title, detail, ids, names, []types.ContinuitySource{ctx.factSource(fact)}, .7))
 	}
 	return result
@@ -347,7 +375,7 @@ func leadingAge(object string) (int, bool) {
 }
 
 func speaksWhileAbsentSignals(ctx *ledgerContext) []types.ContinuitySignal {
-	present := ctx.presenceByScene()
+	present := ctx.rawPresenceByScene()
 	var result []types.ContinuitySignal
 	seen := map[string]bool{}
 	for _, fact := range ctx.facts {

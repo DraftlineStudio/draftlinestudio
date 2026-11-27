@@ -13,7 +13,7 @@ import (
 
 // Engine identifies this producer; bump the suffix when extraction changes
 // so every cached chapter recomputes.
-const Engine = "plotwalk-v1"
+const Engine = "plotwalk-v2"
 
 // ChapterInput locates a chapter in the book. The diagnostic CLI leaves
 // everything but Text zero. KnownPlaces are proper place names proven

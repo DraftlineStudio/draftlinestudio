@@ -19,7 +19,7 @@ import (
 
 // Engine identifies this producer; bump the suffix when the algorithm
 // changes so every cached chapter recomputes.
-const Engine = "attribution-v1"
+const Engine = "attribution-v2"
 
 var confidenceByTier = map[string]float64{
 	"tag":          0.95,
@@ -156,6 +156,65 @@ func expandNameParts(roster []rosterCharacter) {
 			}
 		}
 	}
+}
+
+// ChapterRoster narrows the cast to one chapter the way the Read Aloud twin
+// does (cast.ts buildRoster): only characters named in the chapter can speak
+// here, and an alias is ambiguous only among those present — two Vargas
+// elsewhere in the novel must not disable surname tags in a chapter that
+// holds just one.
+func ChapterRoster(text string, roster []RosterEntry) []RosterEntry {
+	var present []RosterEntry
+	for _, entry := range roster {
+		for _, alias := range append([]string{entry.Name}, entry.Aliases...) {
+			if alias != "" && strings.Contains(text, alias) {
+				present = append(present, entry)
+				break
+			}
+		}
+	}
+	claims := map[string]int{}
+	for _, entry := range present {
+		seen := map[string]bool{}
+		for _, alias := range append([]string{entry.Name}, entry.Aliases...) {
+			key := strings.ToLower(strings.TrimSpace(alias))
+			if key != "" && !seen[key] {
+				seen[key] = true
+				claims[key]++
+			}
+		}
+	}
+	narrowed := make([]RosterEntry, 0, len(present))
+	for _, entry := range present {
+		kept := entry
+		kept.Aliases = nil
+		for _, alias := range entry.Aliases {
+			if alias == entry.Name || claims[strings.ToLower(strings.TrimSpace(alias))] <= 1 {
+				kept.Aliases = append(kept.Aliases, alias)
+			}
+		}
+		narrowed = append(narrowed, kept)
+	}
+	return narrowed
+}
+
+// chapterCast applies ChapterRoster narrowing while keeping each member's
+// character and entity identifiers.
+func chapterCast(text string, roster []rosterCharacter) []rosterCharacter {
+	entries := make([]RosterEntry, len(roster))
+	byKey := map[string]rosterCharacter{}
+	for i, member := range roster {
+		entries[i] = member.entry
+		byKey[member.entry.Key] = member
+	}
+	narrowed := ChapterRoster(text, entries)
+	cast := make([]rosterCharacter, 0, len(narrowed))
+	for _, entry := range narrowed {
+		member := byKey[entry.Key]
+		member.entry = entry
+		cast = append(cast, member)
+	}
+	return cast
 }
 
 // rosterFingerprint folds everything attribution depends on besides the
@@ -347,7 +406,7 @@ func Analyze(book *types.BookData, chapters []types.ChapterItem, shouldAnalyze f
 				continue
 			}
 		}
-		spans, stats := analyzeChapter(index, text, key, roster)
+		spans, stats := analyzeChapter(index, text, key, chapterCast(text, roster))
 		result.Spans = append(result.Spans, spans...)
 		result.ChapterStats = append(result.ChapterStats, stats)
 	}

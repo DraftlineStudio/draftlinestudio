@@ -2,6 +2,12 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02807] - 2026-11-27
+
+### Fixed
+- Characters who are only talked about in a scene are no longer offered as its possible speakers.
+- Dialogue attribution now judges shared names within each chapter the way Read Aloud does, so a same-named character elsewhere in the book no longer blocks attribution here.
+
 ## [1.1.02806] - 2026-11-27
 
 ### Added
