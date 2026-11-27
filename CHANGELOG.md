@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02796] - 2026-11-27
+
+### Fixed
+- Compact interface size no longer pushes the right side of the window off screen.
+
 ## [1.1.02795] - 2026-11-27
 
 ### Fixed

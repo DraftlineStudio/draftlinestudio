@@ -194,7 +194,6 @@
    editor text size riding on top as its own setting. */
 body[data-ui-scale='compact'] {
     zoom: 0.9;
-    width: calc(100% / 0.9);
     height: calc(100% / 0.9);
 }
 
@@ -204,7 +203,6 @@ body[data-ui-scale='compact'] .app {
 
 body[data-ui-scale='large'] {
     zoom: 1.12;
-    width: calc(100% / 1.12);
     height: calc(100% / 1.12);
 }
 
@@ -214,7 +212,6 @@ body[data-ui-scale='large'] .app {
 
 body[data-ui-scale='larger'] {
     zoom: 1.25;
-    width: calc(100% / 1.25);
     height: calc(100% / 1.25);
 }
 
