@@ -385,3 +385,31 @@ func TestResolveEntities_TitleConflictStillSplitsBareSurnames(t *testing.T) {
 		t.Errorf("expected 2 entities for conflicting bare-surname titles, got %d", len(result.Entities))
 	}
 }
+
+func TestResolveEntities_LateFullNameRehomesEarlyTitleSplit(t *testing.T) {
+	mentions := []Mention{
+		{ID: "m1", Text: "Detective Mira Corman", SentenceID: "s1", Chapter: 0, CharOffset: 10},
+		{ID: "m2", Text: "Dr. Corman", SentenceID: "s2", Chapter: 0, CharOffset: 50},
+		{ID: "m3", Text: "Dr. Mira Corman", SentenceID: "s3", Chapter: 1, CharOffset: 20},
+		{ID: "m4", Text: "Corman", SentenceID: "s4", Chapter: 2, CharOffset: 30},
+	}
+	result := NewResolver().ResolveEntities(mentions)
+	if len(result.Entities) != 1 {
+		t.Errorf("expected 1 entity, got %d", len(result.Entities))
+		for i, e := range result.Entities {
+			t.Logf("entity %d: %s (aliases: %v)", i, e.Canonical, e.Aliases)
+		}
+	}
+}
+
+func TestResolveEntities_ConsolidationRespectsRealTitlePairs(t *testing.T) {
+	mentions := []Mention{
+		{ID: "m1", Text: "Dr. Gerald Varga", SentenceID: "s1", Chapter: 0, CharOffset: 10},
+		{ID: "m2", Text: "Sergeant Varga", SentenceID: "s2", Chapter: 0, CharOffset: 60},
+		{ID: "m3", Text: "Sarge", SentenceID: "s3", Chapter: 1, CharOffset: 20},
+	}
+	result := NewResolver().ResolveEntities(mentions)
+	if len(result.Entities) < 2 {
+		t.Errorf("conflicting-title surnames merged: %d entities", len(result.Entities))
+	}
+}

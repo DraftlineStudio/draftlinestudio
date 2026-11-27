@@ -104,10 +104,63 @@ func (r *Resolver) ResolveEntities(mentions []Mention) *ResolvedEntities {
 		}
 	}
 
+	reg.consolidateSingleTokenEntities()
+
 	return &ResolvedEntities{
 		UnresolvedMentionIDs: reg.unresolved,
 		Entities:             reg.toEntities(),
 		SeparatedPairs:       r.SeparatedPairs,
+	}
+}
+
+// consolidateSingleTokenEntities re-homes entities created before the full
+// picture existed: "Dr. Alvarez" early in a book splits from a law-titled
+// Renee Alvarez, but once the full name has proven Dr. and Detective are one
+// person, a bare-surname entity that subset-matches exactly one compatible
+// fuller entity belongs to it.
+func (reg *registry) consolidateSingleTokenEntities() {
+	for changed := true; changed; {
+		changed = false
+		for _, orphan := range reg.entities {
+			if len(orphan.variants) == 0 {
+				continue
+			}
+			single := true
+			for _, v := range orphan.variants {
+				if len(v) != 1 {
+					single = false
+					break
+				}
+			}
+			if !single {
+				continue
+			}
+			var home *regEntity
+			homes := 0
+			for _, candidate := range reg.entities {
+				if candidate == orphan || reg.entitiesSeparated(orphan, candidate) ||
+					!GroupsCompatible(orphan.groups, candidate.groups) {
+					continue
+				}
+				fuller := false
+				for _, v := range candidate.variants {
+					if len(v) >= 2 {
+						fuller = true
+						break
+					}
+				}
+				if !fuller || !reg.subsetMatch(orphan.variants[0], candidate) {
+					continue
+				}
+				home = candidate
+				homes++
+			}
+			if homes == 1 {
+				reg.merge(home, orphan)
+				changed = true
+				break
+			}
+		}
 	}
 }
 

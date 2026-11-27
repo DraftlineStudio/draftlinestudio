@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02812] - 2026-11-27
+
+### Fixed
+- A character first seen under one title, like a doctor mention arriving before the full name, no longer leaves behind a duplicate card once the full name proves one person.
+
 ## [1.1.02811] - 2026-11-27
 
 ### Fixed
