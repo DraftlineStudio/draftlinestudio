@@ -261,14 +261,43 @@ func (ctx *ledgerContext) presentInScene(present []string, subject, characterID 
 	return false
 }
 
+// conversationWindow is how many paragraphs away a participant still counts
+// as part of the conversation around a line; a chapter without scene breaks
+// is one formal scene, but a speaker forty paragraphs off is not a candidate.
+const conversationWindow = 6
+
 func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
-	present := ctx.presenceByScene()
+	type participation struct {
+		name  string
+		block int
+	}
+	bySceneLocal := map[string][]participation{}
+	for _, fact := range ctx.facts {
+		if !sceneParticipant(fact) || len(fact.SubjectNames) == 0 {
+			continue
+		}
+		key := ctx.sceneKey(fact)
+		bySceneLocal[key] = append(bySceneLocal[key], participation{name: fact.SubjectNames[0], block: fact.ParagraphIndex})
+	}
+	nearby := func(fact types.Fact) []string {
+		var names []string
+		seen := map[string]bool{}
+		for _, p := range bySceneLocal[ctx.sceneKey(fact)] {
+			key := strings.ToLower(p.name)
+			if seen[key] || p.block < fact.ParagraphIndex-conversationWindow || p.block > fact.ParagraphIndex+conversationWindow {
+				continue
+			}
+			seen[key] = true
+			names = append(names, p.name)
+		}
+		return names
+	}
 	var result []types.ContinuitySignal
 	for _, fact := range ctx.facts {
 		if fact.Type != "speech.unattributed" && !(fact.Type == "speech.line" && fact.Qualifier == "alternation") {
 			continue
 		}
-		candidates := present[ctx.sceneKey(fact)]
+		candidates := nearby(fact)
 		if len(candidates) < 3 {
 			continue
 		}

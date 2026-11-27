@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02809] - 2026-11-27
+
+### Fixed
+- Ambiguous speaker questions now consider only characters taking part in the conversation around the line, not everyone across a long unbroken chapter.
+
 ## [1.1.02808] - 2026-11-27
 
 ### Fixed

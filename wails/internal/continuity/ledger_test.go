@@ -432,3 +432,26 @@ func TestAmbiguousDialogueIgnoresDiscussedCharacters(t *testing.T) {
 	})
 	assertNoSignal(t, Build(book), "ambiguous-dialogue")
 }
+
+func TestAmbiguousDialogueRequiresNearbyParticipants(t *testing.T) {
+	// A breakless chapter is one formal scene; a third speaker far away must
+	// not make a two-hander conversation ambiguous.
+	facts := []types.Fact{
+		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
+		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
+		ledgerFact("f-keller", "speech.line", 0, 900, 910, []string{"Keller"}, "", "tag"),
+	}
+	facts[3].ParagraphIndex = 40
+	book := ledgerBook(facts)
+	assertNoSignal(t, Build(book), "ambiguous-dialogue")
+
+	near := []types.Fact{
+		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
+		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
+		ledgerFact("f-keller", "speech.line", 0, 60, 70, []string{"Keller"}, "", "tag"),
+	}
+	near[3].ParagraphIndex = 3
+	assertSignal(t, Build(ledgerBook(near)), "ambiguous-dialogue")
+}
