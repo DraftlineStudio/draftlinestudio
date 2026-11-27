@@ -40,41 +40,112 @@ func applyTrail(out []attributedSentence, sentences []sentence, scans []quoteSca
 			!sceneBreakBetween(sentences, scans, blocks[runEnd].firstIdx, blocks[runEnd+1].firstIdx) {
 			runEnd++
 		}
-		voices := map[string]int{} // speaker → parity of first bound occurrence
-		consistent := true
+		// Bound anchors in this run, in order.
+		type anchor struct {
+			pos     int
+			speaker string
+		}
+		var anchors []anchor
+		conflict := false
 		for k := runStart; k <= runEnd; k++ {
-			sp := blocks[k].speaker
-			if sp == "" {
-				continue
-			}
-			if sp == "\x00conflict" {
-				consistent = false
-				break
-			}
-			parity := (k - runStart) % 2
-			if seen, ok := voices[sp]; ok {
-				if seen != parity {
-					consistent = false
-					break
-				}
-			} else {
-				voices[sp] = parity
+			switch blocks[k].speaker {
+			case "":
+			case "\x00conflict":
+				conflict = true
+			default:
+				anchors = append(anchors, anchor{pos: k, speaker: blocks[k].speaker})
 			}
 		}
-		if consistent && len(voices) == 2 {
-			byParity := [2]string{}
-			for sp, parity := range voices {
-				byParity[parity] = sp
+		if !conflict {
+			fill := func(from, to int, first string, other string) {
+				for k := from; k <= to; k++ {
+					if blocks[k].speaker != "" {
+						continue
+					}
+					speaker := first
+					if (k-from)%2 == 1 {
+						speaker = other
+					}
+					for i := blocks[k].firstIdx; i < len(out) && sentences[i].block == blocks[k].block; i++ {
+						if out[i].kind != "narration" && (out[i].speaker == speakerUnknown || out[i].confidence == "alternation" || out[i].confidence == "nearby") {
+							out[i].speaker = speaker
+							out[i].confidence = "trail"
+						}
+					}
+				}
 			}
-			for k := runStart; k <= runEnd; k++ {
-				if blocks[k].speaker != "" {
+			nearestOther := func(speaker string, edge int, leftward bool) string {
+				other := ""
+				bestDist := 1 << 30
+				for _, cand := range anchors {
+					if cand.speaker == speaker {
+						continue
+					}
+					dist := cand.pos - edge
+					if leftward {
+						dist = edge - cand.pos
+					}
+					if dist > 0 && dist%2 == 1 && dist < bestDist {
+						other = cand.speaker
+						bestDist = dist
+					}
+				}
+				return other
+			}
+			for a := 0; a+1 < len(anchors); a++ {
+				left, right := anchors[a], anchors[a+1]
+				gap := right.pos - left.pos
+				if gap < 2 {
 					continue
 				}
-				fill := byParity[(k-runStart)%2]
-				for i := blocks[k].firstIdx; i < len(out) && sentences[i].block == blocks[k].block; i++ {
-					if out[i].kind != "narration" && (out[i].speaker == speakerUnknown || out[i].confidence == "alternation" || out[i].confidence == "nearby") {
-						out[i].speaker = fill
-						out[i].confidence = "trail"
+				switch {
+				case left.speaker != right.speaker && gap%2 == 1:
+					// A … B with odd spacing: strict two-voice alternation.
+					fill(left.pos+1, right.pos-1, right.speaker, left.speaker)
+				case left.speaker == right.speaker && gap%2 == 0:
+					// A … A with even spacing: the counter-voice is the nearest
+					// parity-consistent other-voiced anchor in this run.
+					other := ""
+					bestDist := 1 << 30
+					for _, cand := range anchors {
+						if cand.speaker == left.speaker {
+							continue
+						}
+						var dist, offset int
+						if cand.pos < left.pos {
+							dist, offset = left.pos-cand.pos, left.pos-cand.pos
+						} else if cand.pos > right.pos {
+							dist, offset = cand.pos-right.pos, cand.pos-right.pos
+						} else {
+							continue
+						}
+						if offset%2 == 1 && dist < bestDist {
+							other = cand.speaker
+							bestDist = dist
+						}
+					}
+					if other != "" {
+						fill(left.pos+1, right.pos-1, other, left.speaker)
+					}
+				}
+			}
+			// Leading and trailing gaps continue the alternation past the
+			// outermost anchors when a parity-consistent counter-voice exists.
+			if len(anchors) > 0 {
+				first := anchors[0]
+				if first.pos > runStart {
+					if other := nearestOther(first.speaker, first.pos, false); other != "" {
+						lead := first.speaker
+						if (first.pos-runStart)%2 == 1 {
+							lead = other
+						}
+						fill(runStart, first.pos-1, lead, pickOther(lead, first.speaker, other))
+					}
+				}
+				last := anchors[len(anchors)-1]
+				if last.pos < runEnd {
+					if other := nearestOther(last.speaker, last.pos, true); other != "" {
+						fill(last.pos+1, runEnd, other, last.speaker)
 					}
 				}
 			}
@@ -92,4 +163,12 @@ func sceneBreakBetween(sentences []sentence, scans []quoteScan, from, to int) bo
 		}
 	}
 	return false
+}
+
+// pickOther returns whichever of a and b is not lead.
+func pickOther(lead, a, b string) string {
+	if lead == a {
+		return b
+	}
+	return a
 }

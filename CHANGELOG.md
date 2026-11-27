@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02818] - 2026-11-28
+
+### Fixed
+- The dialogue trail now resolves each exchange locally, so a third voice earlier in the chapter no longer blocks the alternation between two tagged speakers.
+
 ## [1.1.02817] - 2026-11-28
 
 ### Fixed
