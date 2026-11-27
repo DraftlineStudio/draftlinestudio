@@ -164,10 +164,28 @@ func expandNameParts(roster []rosterCharacter) {
 // elsewhere in the novel must not disable surname tags in a chapter that
 // holds just one.
 func ChapterRoster(text string, roster []RosterEntry) []RosterEntry {
+	// Presence rides on the canonical name or a globally unique alias — an
+	// ambiguous surname must not pull every same-named character from the
+	// whole novel into this chapter.
+	global := map[string]int{}
+	for _, entry := range roster {
+		seen := map[string]bool{}
+		for _, alias := range append([]string{entry.Name}, entry.Aliases...) {
+			key := strings.ToLower(strings.TrimSpace(alias))
+			if key != "" && !seen[key] {
+				seen[key] = true
+				global[key]++
+			}
+		}
+	}
 	var present []RosterEntry
 	for _, entry := range roster {
-		for _, alias := range append([]string{entry.Name}, entry.Aliases...) {
-			if alias != "" && strings.Contains(text, alias) {
+		if strings.Contains(text, entry.Name) {
+			present = append(present, entry)
+			continue
+		}
+		for _, alias := range entry.Aliases {
+			if alias != "" && global[strings.ToLower(strings.TrimSpace(alias))] == 1 && strings.Contains(text, alias) {
 				present = append(present, entry)
 				break
 			}
