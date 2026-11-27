@@ -361,3 +361,14 @@ describe('in-sentence gender evidence (sync with Go rule 1c)', () => {
     expect(result[2].speaker).toBe(MARCUS)
   })
 })
+
+it('binds a self-introduction to its own speaker', () => {
+  const input = paragraphs(
+    'Renee picked up the phone and it rang twice.',
+    '“This is Commissioner Marcus.”',
+  )
+  const result = attributeSpeakers(input, ROSTER)
+  const intro = result.sentences[input.length - 1]
+  expect(intro?.speaker).toBe(MARCUS)
+  expect(intro?.confidence).toBe('tag')
+})

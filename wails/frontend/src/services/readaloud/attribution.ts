@@ -225,6 +225,16 @@ interface RosterHit {
   length: number
 }
 
+// The name span of a self-introduction at a quote's opening
+// ("This is President Mercer.", "It's Varga.").
+const SELF_INTRO = /[\u201C"']\s*(?:This is|It[\u2019']s|It is)\s+([^."\u201D,!?]{2,50})/
+
+// Stronger tiers first, mirroring the Go attributor's tierRank.
+const TIER_RANK: Record<string, number> = {
+  tag: 7, 'adjacent-tag': 6, pretag: 5, trail: 4, nearby: 3,
+  continuation: 2, alternation: 1, none: 0,
+}
+
 function findRosterHits(text: string, matchers: Matcher[]): RosterHit[] {
   const hits: RosterHit[] = []
   for (const matcher of matchers) {
@@ -722,6 +732,20 @@ export function attributeSpeakers(
       if (recentSpeakers[0] !== speaker) {
         recentSpeakers = [speaker, ...recentSpeakers.filter(key => key !== speaker)].slice(0, 2)
       }
+    }
+  }
+
+  // Self-introduction (sync with Go): a quote opening with "This is <name>"
+  // names its own speaker — the phone-call convention a reader applies
+  // without thinking.
+  for (let i = 0; i < out.length; i++) {
+    if (out[i].kind === 'narration' || !scans[i].quoteOpensHere) continue
+    if (TIER_RANK[out[i].confidence] >= TIER_RANK['tag']) continue
+    const m = SELF_INTRO.exec(sentences[i].text)
+    if (!m) continue
+    const hits = findRosterHits(m[1], matchers)
+    if (hits.length > 0 && hits.every(h => h.key === hits[0].key)) {
+      out[i] = { ...out[i], speaker: hits[0].key, confidence: 'tag' }
     }
   }
 

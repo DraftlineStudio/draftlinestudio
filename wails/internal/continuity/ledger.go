@@ -302,34 +302,6 @@ func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
 		}
 		return names
 	}
-	// Binding spoken lines per scene: a weak guess naming a speaker who
-	// audibly holds the floor nearby is the conversational trail doing its
-	// job, not ambiguity worth a review question.
-	bySceneSpeech := map[string][]participation{}
-	for _, fact := range ctx.facts {
-		if fact.Type != "speech.line" || fact.Object == "recalled" || len(fact.SubjectNames) == 0 {
-			continue
-		}
-		tier := strings.TrimPrefix(fact.Producer, "attribution:")
-		if !ledgerBindingTiers[tier] && fact.Qualifier != "author" {
-			continue
-		}
-		key := ctx.sceneKey(fact)
-		bySceneSpeech[key] = append(bySceneSpeech[key], participation{name: fact.SubjectNames[0], block: fact.ParagraphIndex})
-	}
-	corroborated := func(fact types.Fact) bool {
-		if len(fact.SubjectNames) == 0 {
-			return false
-		}
-		guess := strings.ToLower(fact.SubjectNames[0])
-		for _, p := range bySceneSpeech[ctx.sceneKey(fact)] {
-			if strings.ToLower(p.name) == guess &&
-				p.block >= fact.ParagraphIndex-conversationWindow && p.block <= fact.ParagraphIndex+conversationWindow {
-				return true
-			}
-		}
-		return false
-	}
 	var result []types.ContinuitySignal
 	for _, fact := range ctx.facts {
 		if fact.Type != "speech.unattributed" && !(fact.Type == "speech.line" && fact.Qualifier == "alternation") {
@@ -338,12 +310,25 @@ func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
 		if fact.Object == "recalled" {
 			continue
 		}
-		if corroborated(fact) {
-			continue
-		}
 		candidates := nearby(fact)
 		if len(candidates) < 3 {
 			continue
+		}
+		// A weak guess naming one of the scene's own participants is the
+		// conversational trail doing its job; only a guessless line, or a
+		// guess of someone outside the exchange, is worth a review question.
+		if len(fact.SubjectNames) > 0 {
+			guess := strings.ToLower(fact.SubjectNames[0])
+			inScene := false
+			for _, name := range candidates {
+				if strings.ToLower(name) == guess {
+					inScene = true
+					break
+				}
+			}
+			if inScene {
+				continue
+			}
 		}
 		ids, names := ctx.characterRefs(candidates)
 		title := "Ambiguous speaker; candidates: " + strings.Join(candidates, ", ")

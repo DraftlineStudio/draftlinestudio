@@ -2,6 +2,13 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02820] - 2026-11-28
+
+### Fixed
+- Speakers who introduce themselves, like a voice on the phone, are now recognized from the introduction itself.
+- Ambiguous speaker inspections stop questioning lines whose likely speaker is already part of the exchange.
+- A character known by a title and a nickname now merges with their full name instead of appearing twice.
+
 ## [1.1.02819] - 2026-11-28
 
 ### Fixed

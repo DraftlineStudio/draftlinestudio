@@ -390,3 +390,18 @@ func TestBracketedAlternationRidesTheTrail(t *testing.T) {
 		}
 	}
 }
+
+func TestSelfIntroductionBindsSpeaker(t *testing.T) {
+	text := "Mara picked up the phone and it rang twice.\n\n“This is Commissioner Varga.”\n\n“Commissioner. I need access to the vault records.”\n\n“You have it.”"
+	roster := []RosterEntry{{Key: "varga", Name: "Varga", Aliases: []string{"Commissioner Varga"}}, {Key: "mara", Name: "Mara"}}
+	results := AttributeChapter(text, roster)
+	for _, result := range results {
+		if strings.Contains(result.Text, "This is Commissioner Varga") {
+			if result.Speaker != "varga" || result.Tier != "tag" {
+				t.Fatalf("self-introduction bound to %q at %q, want varga at tag", result.Speaker, result.Tier)
+			}
+			return
+		}
+	}
+	t.Fatal("self-introduction line not found")
+}

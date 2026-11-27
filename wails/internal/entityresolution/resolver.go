@@ -149,7 +149,14 @@ func (reg *registry) consolidateSingleTokenEntities() {
 						break
 					}
 				}
-				if !fuller || !reg.subsetMatch(orphan.variants[0], candidate) {
+				matched := false
+				for _, v := range orphan.variants {
+					if reg.subsetMatch(v, candidate) {
+						matched = true
+						break
+					}
+				}
+				if !fuller || !matched {
 					continue
 				}
 				home = candidate

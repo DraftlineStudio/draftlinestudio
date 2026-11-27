@@ -114,6 +114,10 @@ func findNamedTag(unquoted string, matchers []matcher) string {
 // said", a beat opening "Ruiz had just shrugged"): such lines keep their
 // speaker for playback but stay out of the live conversation's turn-taking
 // state. Kept in sync with plotwalk's recalled rules and the TS twin.
+// selfIntroRe captures the name span of a self-introduction at a quote's
+// opening ("This is President Mercer.", "It's Varga.").
+var selfIntroRe = regexp.MustCompile(`[\x{201C}"']\s*(?:This is|It[\x{2019}']s|It is)\s+([^."\x{201D},!?]{2,50})`)
+
 var pastTagRe = regexp.MustCompile(`(?i)\b(?:had|would)\s+(?:just\s+)?(?:said|says|asked|told|replied|answered|whispered|muttered|shouted|called|added|warned|promised)\b`)
 
 var anchorPluperfectRe = regexp.MustCompile(`^\W*\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?\s+(?:had|would)\b`)
@@ -663,6 +667,33 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 				}
 				recentSpeakers = next
 			}
+		}
+	}
+
+	// Self-introduction: a quote opening with "This is <name>" names its own
+	// speaker — the phone-call convention a reader applies without thinking.
+	for i := range out {
+		if out[i].kind == "narration" || !scans[i].quoteOpensHere {
+			continue
+		}
+		if tierRank[out[i].confidence] >= tierRank["tag"] {
+			continue
+		}
+		m := selfIntroRe.FindStringSubmatch(sentences[i].text)
+		if m == nil {
+			continue
+		}
+		hits := findRosterHits(m[1], matchers)
+		same := len(hits) > 0
+		for _, h := range hits {
+			if h.key != hits[0].key {
+				same = false
+				break
+			}
+		}
+		if same {
+			out[i].speaker = hits[0].key
+			out[i].confidence = "tag"
 		}
 	}
 

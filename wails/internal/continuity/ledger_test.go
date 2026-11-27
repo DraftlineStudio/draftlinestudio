@@ -82,8 +82,10 @@ func TestAmbiguousDialogueFlagsThreePresentCandidates(t *testing.T) {
 			t.Fatalf("unexpected signal shape %#v", item)
 		}
 	}
-	if found != 2 {
-		t.Fatalf("expected both ambiguous lines flagged, got %d", found)
+	// The alternation line guesses Mara, a scene participant, so only the
+	// guessless line is worth a review question.
+	if found != 1 {
+		t.Fatalf("expected only the guessless line flagged, got %d", found)
 	}
 	line := assertSignal(t, report, "ambiguous-dialogue")
 	source := line.Sources[0]
@@ -475,7 +477,7 @@ func TestGuessedSpeechManufacturesNoParticipant(t *testing.T) {
 	assertNoSignal(t, Build(book), "ambiguous-dialogue")
 }
 
-func TestAmbiguousDialogueTrustsCorroboratedGuesses(t *testing.T) {
+func TestAmbiguousDialogueTrustsInSceneGuesses(t *testing.T) {
 	bindingLine := func(id string, start, end int, name string) types.Fact {
 		fact := ledgerFact(id, "speech.line", 0, start, end, []string{name}, "", "tag")
 		fact.Producer = "attribution:tag"
@@ -496,7 +498,7 @@ func TestAmbiguousDialogueStillFlagsColdGuesses(t *testing.T) {
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
 		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-keller", "presence.enter", 0, 20, 26, []string{"Keller"}, "", ""),
-		ledgerFact("f-guess", "speech.unattributed", 0, 50, 60, []string{"Mara"}, "", "alternation"),
+		ledgerFact("f-guess", "speech.unattributed", 0, 50, 60, []string{"Varga"}, "", "alternation"),
 	})
 	assertSignal(t, Build(book), "ambiguous-dialogue")
 }
