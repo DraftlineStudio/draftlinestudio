@@ -132,9 +132,16 @@ export default function CharactersView() {
   // their mentions.
   const assignNarrator = async (characterId: string) => {
     if (!book || !characterId) return
+    // Choosing a narrator vouches for the character, so a review-status
+    // detection is confirmed first and can never vanish behind the filter.
+    const chosen = charMap.get(characterId)
+    if (chosen && chosen.is_auto_detected && chosen.detection_status === 'review') {
+      updateCharacter({ ...chosen, detection_status: 'accepted' })
+    }
+    const fresh = useBookStore.getState().book ?? book
     updateBook({
-      ...book,
-      story_bible: { characters: [], plot_notes: '', timeline: '', ...book.story_bible, narrator_character_id: characterId },
+      ...fresh,
+      story_bible: { characters: [], plot_notes: '', timeline: '', ...fresh.story_bible, narrator_character_id: characterId },
     })
     await detect()
   }
@@ -195,6 +202,24 @@ export default function CharactersView() {
           </button>
         </div>
       </header>
+
+      {narratorId !== '' && (
+        <div className="chars-narrator-strip">
+          <span>Narrator:</span>
+          {charMap.has(narratorId) ? (
+            <button
+              className="ai-link-btn"
+              title="Show this character"
+              onClick={() => { setStatusFilter('all'); pickRow(narratorId) }}
+            >
+              {charMap.get(narratorId)!.name}
+            </button>
+          ) : (
+            <span>a character no longer in the codex</span>
+          )}
+          <button className="ai-link-btn" onClick={() => void clearNarrator()}>Clear</button>
+        </div>
+      )}
 
       <NarratorCallout book={book} characters={characters} busy={busy} onAssign={id => void assignNarrator(id)} />
 

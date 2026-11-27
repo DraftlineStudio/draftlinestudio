@@ -2,6 +2,14 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02802] - 2026-11-27
+
+### Added
+- A narrator strip above the character list always shows who the narrator is, with a clear button, even when their character is filtered out or missing.
+
+### Fixed
+- Setting an unconfirmed character as narrator confirms them instead of letting them vanish behind the character filter.
+
 ## [1.1.02801] - 2026-11-27
 
 ### Changed

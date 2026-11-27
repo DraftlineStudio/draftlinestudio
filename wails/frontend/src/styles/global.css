@@ -10862,6 +10862,19 @@ html, body, #root {
     flex-shrink: 0;
 }
 
+.chars-narrator-strip {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+    margin: 10px 14px 0;
+    padding: 6px 10px;
+    border: 1px solid var(--border, #323438);
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
 .chars-narrator-badge {
     flex: none;
     color: var(--accent, #7A9E7E);
