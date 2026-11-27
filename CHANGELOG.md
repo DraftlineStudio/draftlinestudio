@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02789] - 2026-11-27
+
+### Fixed
+- Spell check now accepts detected place and story entity names, including former names, instead of marking them as misspellings.
+
 ## [1.0.02788] - 2026-11-27
 
 ### Added

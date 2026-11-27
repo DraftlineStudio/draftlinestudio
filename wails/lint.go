@@ -3,6 +3,7 @@ package main
 import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 
+	"draftline/internal/lexicon"
 	"draftline/internal/types"
 )
 
@@ -18,11 +19,11 @@ func (a *App) SpellSuggest(word string, limit int) []string {
 	return a.lint.SpellSuggest(word, limit)
 }
 
-// SetLintProjectWords replaces the transient project words: confirmed
-// character names that pass the spell check without entering the writer's
-// personal dictionary.
-func (a *App) SetLintProjectWords(names []string) {
-	a.lint.SetProjectWords(names)
+// SetLintBookLexicon replaces the transient project words with the book's
+// derived lexicon: names that pass the spell check without entering the
+// writer's personal dictionary.
+func (a *App) SetLintBookLexicon(book types.BookData) {
+	a.lint.SetProjectWords(lexicon.BookWords(&book))
 }
 
 // initLint wires the engine's re-lint signal to open editors. Any change to

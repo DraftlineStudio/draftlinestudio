@@ -350,8 +350,8 @@ export function SetAppDozing(arg1) {
   return window['go']['main']['App']['SetAppDozing'](arg1);
 }
 
-export function SetLintProjectWords(arg1) {
-  return window['go']['main']['App']['SetLintProjectWords'](arg1);
+export function SetLintBookLexicon(arg1) {
+  return window['go']['main']['App']['SetLintBookLexicon'](arg1);
 }
 
 export function SetProviderKey(arg1, arg2) {

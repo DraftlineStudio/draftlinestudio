@@ -24,7 +24,8 @@ import ReopenButton from './readaloud/ReopenButton'
 import { useReadAloudStore } from '../../store/readAloudStore'
 import ContextMenu, { ContextMenuItem } from '../ContextMenu'
 import { getDictionaryRoot, normalizeCustomDictionary } from '../../services/dictionaryWords'
-import { SetLintProjectWords, SpellSuggest } from '../../../wailsjs/go/main/App'
+import { SetLintBookLexicon, SpellSuggest } from '../../../wailsjs/go/main/App'
+import { types } from '../../../wailsjs/go/models'
 import { lintBlocks, type LintIssue } from '../../services/lintClient'
 import { useLintStore } from '../../store/lintStore'
 import { fixChapterTypography } from '../../services/typographyFix'
@@ -34,7 +35,6 @@ import { useDozeStore } from '../../store/dozeStore'
 import { useStoryBibleStore } from '../../store/storyBibleStore'
 import { useEditorStore } from '../../store/editorStore'
 import { useAppStore } from '../../store/appStore'
-import { characterSpellingNames } from '../../utils/characterSpelling'
 
 // Mounts the docked player bar only while the plugin is enabled and the
 // player is open, without subscribing the whole editor to playback state.
@@ -219,14 +219,27 @@ export default function RichEditor({ content, onUpdate, chapterLabel, chapterNam
   // changes, so selecting it through bookStore misses the update.
   const highlightedCharacterId = useStoryBibleStore(s => s.highlightedCharacterId)
   const characters = useBookStore(s => s.book?.story_bible?.characters)
-
-  const confirmedCharacterNames = useMemo(() => characterSpellingNames(characters ?? []), [characters])
+  const entityResolution = useBookStore(s => s.book?.analysis?.entity_resolution)
+  const plotwalk = useBookStore(s => s.book?.analysis?.plotwalk)
 
   useEffect(() => {
-    // Transient project words: the engine accepts them during checks but they
-    // never enter the writer's personal dictionary.
-    void SetLintProjectWords(confirmedCharacterNames)
-  }, [confirmedCharacterNames])
+    // The transient book lexicon: Go derives the exempted names and the engine
+    // accepts them during checks without touching the personal dictionary.
+    // Only the slices the derivation reads cross the bridge — never the
+    // manuscript, and only the two fact types the lexicon consumes.
+    const book = useBookStore.getState().book
+    const lexiconBook = book ? {
+      story_bible: book.story_bible,
+      analysis: {
+        entity_resolution: book.analysis?.entity_resolution,
+        plotwalk: book.analysis?.plotwalk && {
+          ...book.analysis.plotwalk,
+          facts: (book.analysis.plotwalk.facts ?? []).filter(f => f.type === 'entity.alias' || f.type === 'setting.location'),
+        },
+      },
+    } : {}
+    void SetLintBookLexicon(lexiconBook as types.BookData)
+  }, [characters, entityResolution, plotwalk])
 
   // Compute highlighted names from raw store data (avoids infinite loop from function call in selector)
   const highlightedNames = useMemo(() => {

@@ -178,7 +178,7 @@ export function SetAPIKey(arg1:string):Promise<void>;
 
 export function SetAppDozing(arg1:boolean):Promise<void>;
 
-export function SetLintProjectWords(arg1:Array<string>):Promise<void>;
+export function SetLintBookLexicon(arg1:types.BookData):Promise<void>;
 
 export function SetProviderKey(arg1:string,arg2:string):Promise<void>;
 
