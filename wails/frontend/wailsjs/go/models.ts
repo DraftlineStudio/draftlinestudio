@@ -452,6 +452,56 @@ export namespace types {
 		    return a;
 		}
 	}
+	export class SpeakerWords {
+	    name: string;
+	    words: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpeakerWords(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.words = source["words"];
+	    }
+	}
+	export class DialogueChapterStats {
+	    chapter_index: number;
+	    total_words: number;
+	    dialogue_words: number;
+	    speaker_words?: SpeakerWords[];
+	
+	    static createFrom(source: any = {}) {
+	        return new DialogueChapterStats(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.chapter_index = source["chapter_index"];
+	        this.total_words = source["total_words"];
+	        this.dialogue_words = source["dialogue_words"];
+	        this.speaker_words = this.convertValues(source["speaker_words"], SpeakerWords);
+	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
+	}
 	export class DialogueSpan {
 	    id: string;
 	    chapter_index: number;
@@ -482,6 +532,7 @@ export namespace types {
 	}
 	export class DialogueData {
 	    spans?: DialogueSpan[];
+	    chapter_stats?: DialogueChapterStats[];
 	    chapter_hashes?: Record<number, string>;
 	    engine?: string;
 	    version?: number;
@@ -493,6 +544,7 @@ export namespace types {
 	    constructor(source: any = {}) {
 	        if ('string' === typeof source) source = JSON.parse(source);
 	        this.spans = this.convertValues(source["spans"], DialogueSpan);
+	        this.chapter_stats = this.convertValues(source["chapter_stats"], DialogueChapterStats);
 	        this.chapter_hashes = source["chapter_hashes"];
 	        this.engine = source["engine"];
 	        this.version = source["version"];
@@ -830,6 +882,22 @@ export namespace types {
 		    return a;
 		}
 	}
+	export class SpeakerShare {
+	    name: string;
+	    words: number;
+	    percent: number;
+	
+	    static createFrom(source: any = {}) {
+	        return new SpeakerShare(source);
+	    }
+	
+	    constructor(source: any = {}) {
+	        if ('string' === typeof source) source = JSON.parse(source);
+	        this.name = source["name"];
+	        this.words = source["words"];
+	        this.percent = source["percent"];
+	    }
+	}
 	export class StoryAnalysisOverview {
 	    chapter_count: number;
 	    word_count: number;
@@ -841,6 +909,7 @@ export namespace types {
 	    reading_ease: number;
 	    mean_grade_level: number;
 	    tempo_score: number;
+	    speaker_shares?: SpeakerShare[];
 	
 	    static createFrom(source: any = {}) {
 	        return new StoryAnalysisOverview(source);
@@ -858,7 +927,26 @@ export namespace types {
 	        this.reading_ease = source["reading_ease"];
 	        this.mean_grade_level = source["mean_grade_level"];
 	        this.tempo_score = source["tempo_score"];
+	        this.speaker_shares = this.convertValues(source["speaker_shares"], SpeakerShare);
 	    }
+	
+		convertValues(a: any, classs: any, asMap: boolean = false): any {
+		    if (!a) {
+		        return a;
+		    }
+		    if (a.slice && a.map) {
+		        return (a as any[]).map(elem => this.convertValues(elem, classs));
+		    } else if ("object" === typeof a) {
+		        if (asMap) {
+		            for (const key of Object.keys(a)) {
+		                a[key] = new classs(a[key]);
+		            }
+		            return a;
+		        }
+		        return new classs(a);
+		    }
+		    return a;
+		}
 	}
 	export class StoryAnalysisData {
 	    content_hash: string;
@@ -3171,6 +3259,7 @@ export namespace types {
 	
 	
 	
+	
 	export class ExportResult {
 	    success: boolean;
 	    file_path?: string;
@@ -3623,6 +3712,8 @@ export namespace types {
 		    return a;
 		}
 	}
+	
+	
 	export class SplitEntityResult {
 	    success: boolean;
 	    error?: string;

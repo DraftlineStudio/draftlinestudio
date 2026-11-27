@@ -58,12 +58,14 @@ func (a *App) AnalyzeBook(bookData types.BookData) types.FullAnalysisResult {
 	}
 	bookData.Analysis.Relationships = relationships
 	bookData.Analysis.Evidence = indexing.AnalyzeEvidenceWithOptions(&bookData, a.emitAnalysisProgress, pool)
-	bookData.Analysis.Story = indexing.AnalyzeStory(&bookData, a.emitAnalysisProgress)
 	a.emitAnalysisProgress(types.StoryAnalysisProgress{
 		Phase: "dialogue", Message: "Attributing dialogue to the cast",
-		Current: chapterCount, Total: chapterCount, Percent: 92,
+		Current: chapterCount, Total: chapterCount, Percent: 84,
 	})
 	bookData.Analysis.Dialogue = dialogue.Analyze(&bookData, indexing.AllChapters(&bookData), indexing.ShouldAnalyzeChapter)
+	// Story metrics run after dialogue so pacing reads the attributed
+	// dialogue counts instead of re-scanning quotes.
+	bookData.Analysis.Story = indexing.AnalyzeStory(&bookData, a.emitAnalysisProgress)
 	a.emitAnalysisProgress(types.StoryAnalysisProgress{
 		Phase: "plotwalk", Message: "Building the fact ledger",
 		Current: chapterCount, Total: chapterCount, Percent: 94,

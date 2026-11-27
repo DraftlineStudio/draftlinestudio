@@ -387,6 +387,13 @@ export interface TermCount {
   count: number
 }
 
+// One character's slice of the book's attributed spoken words.
+export interface SpeakerShare {
+  name: string
+  words: number
+  percent: number
+}
+
 export interface ChapterAnalysis {
   chapter_id?: string
   chapter_index: number
@@ -435,6 +442,7 @@ export interface StoryAnalysisData {
     reading_ease: number
     mean_grade_level: number
     tempo_score: number
+    speaker_shares?: SpeakerShare[]
   }
   chapters: ChapterAnalysis[]
   observations?: StoryAnalysisObservation[]

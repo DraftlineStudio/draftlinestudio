@@ -37,6 +37,10 @@ type DialogueSpan struct {
 type DialogueData struct {
 	Spans []DialogueSpan `json:"spans,omitempty"`
 
+	// ChapterStats carries each analyzed chapter's dialogue word counts,
+	// cached and reused exactly like the spans.
+	ChapterStats []DialogueChapterStats `json:"chapter_stats,omitempty"`
+
 	// ChapterHashes records the content hash each chapter's spans were
 	// computed from, so unchanged chapters are not re-analyzed.
 	ChapterHashes map[int]string `json:"chapter_hashes,omitempty"`
@@ -45,4 +49,19 @@ type DialogueData struct {
 	// every cached chapter.
 	Engine  string `json:"engine,omitempty"`
 	Version int    `json:"version,omitempty"`
+}
+
+// SpeakerWords is one speaker's spoken-word count, by canonical name.
+type SpeakerWords struct {
+	Name  string `json:"name"`
+	Words int    `json:"words"`
+}
+
+// DialogueChapterStats is one chapter's dialogue accounting, computed from
+// the per-sentence attribution while its quoted ranges are in hand.
+type DialogueChapterStats struct {
+	ChapterIndex  int            `json:"chapter_index"`
+	TotalWords    int            `json:"total_words"`
+	DialogueWords int            `json:"dialogue_words"`
+	SpeakerWords  []SpeakerWords `json:"speaker_words,omitempty"`
 }

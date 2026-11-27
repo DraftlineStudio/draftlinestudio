@@ -140,3 +140,21 @@ func TestAnalyzeStoryReusesUnchangedChapters(t *testing.T) {
 		t.Errorf("edited chapter re-read %d chapters, want 1", storyChaptersAnalyzed.Load()-reads)
 	}
 }
+
+func TestAnalyzeStoryReadsDialogueStats(t *testing.T) {
+	book := types.BookData{Body: []types.ChapterItem{
+		{ID: "one", Title: "The Crossing", Type: "Chapter", Content: `<p>Nelwin waited at the ferry. “We cross at dawn,” Nelwin said.</p>`},
+	}}
+	book.Analysis.Dialogue = &types.DialogueData{ChapterStats: []types.DialogueChapterStats{{
+		ChapterIndex: 0, TotalWords: 100, DialogueWords: 40,
+		SpeakerWords: []types.SpeakerWords{{Name: "Nelwin", Words: 30}, {Name: "Brindle", Words: 10}},
+	}}}
+	result := AnalyzeStory(&book, nil)
+	if len(result.Chapters) != 1 || result.Chapters[0].DialoguePercent != 40 {
+		t.Fatalf("dialogue percent not taken from stats: %+v", result.Chapters)
+	}
+	shares := result.Overview.SpeakerShares
+	if len(shares) != 2 || shares[0].Name != "Nelwin" || shares[0].Percent != 75 || shares[1].Words != 10 {
+		t.Fatalf("unexpected speaker shares: %+v", shares)
+	}
+}

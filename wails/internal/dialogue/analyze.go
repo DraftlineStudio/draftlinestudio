@@ -119,11 +119,12 @@ func chapterSentences(text string) []sentence {
 }
 
 // analyzeChapter runs attribution over one chapter and folds the sentence
-// results into quote spans.
-func analyzeChapter(chapterIndex int, text, chapterHash string, roster []rosterCharacter) []types.DialogueSpan {
+// results into quote spans plus the chapter's dialogue word counts.
+func analyzeChapter(chapterIndex int, text, chapterHash string, roster []rosterCharacter) ([]types.DialogueSpan, types.DialogueChapterStats) {
+	stats := types.DialogueChapterStats{ChapterIndex: chapterIndex, TotalWords: len(strings.Fields(text))}
 	sentences := chapterSentences(text)
 	if len(sentences) == 0 {
-		return nil
+		return nil, stats
 	}
 	entries := make([]RosterEntry, len(roster))
 	byKey := make(map[string]rosterCharacter, len(roster))
@@ -133,6 +134,30 @@ func analyzeChapter(chapterIndex int, text, chapterHash string, roster []rosterC
 	}
 
 	attributed, scans := attributeSpeakers(sentences, entries)
+
+	speakerWords := map[string]int{}
+	var speakerOrder []string
+	for i, scan := range scans {
+		words := 0
+		for _, quoted := range scan.quotedRanges {
+			words += len(strings.Fields(text[quoted[0]:quoted[1]]))
+		}
+		if words == 0 {
+			continue
+		}
+		stats.DialogueWords += words
+		result := attributed[i]
+		if result.speaker == speakerUnknown || result.speaker == speakerNarrator {
+			continue
+		}
+		if _, seen := speakerWords[result.speaker]; !seen {
+			speakerOrder = append(speakerOrder, result.speaker)
+		}
+		speakerWords[result.speaker] += words
+	}
+	for _, key := range speakerOrder {
+		stats.SpeakerWords = append(stats.SpeakerWords, types.SpeakerWords{Name: byKey[key].name, Words: speakerWords[key]})
+	}
 
 	type aggregate struct {
 		start, end  int
@@ -197,7 +222,7 @@ func analyzeChapter(chapterIndex int, text, chapterHash string, roster []rosterC
 		span.ID = hex.EncodeToString(idHasher.Sum(nil))[:16]
 		spans = append(spans, span)
 	}
-	return spans
+	return spans, stats
 }
 
 // Analyze produces the book's dialogue layer. Chapters whose text and cast
@@ -211,9 +236,13 @@ func Analyze(book *types.BookData, chapters []types.ChapterItem, shouldAnalyze f
 		prior = book.Analysis.Dialogue
 	}
 	priorByChapter := map[int][]types.DialogueSpan{}
+	priorStats := map[int]types.DialogueChapterStats{}
 	if prior != nil {
 		for _, span := range prior.Spans {
 			priorByChapter[span.ChapterIndex] = append(priorByChapter[span.ChapterIndex], span)
+		}
+		for _, stats := range prior.ChapterStats {
+			priorStats[stats.ChapterIndex] = stats
 		}
 	}
 
@@ -233,10 +262,15 @@ func Analyze(book *types.BookData, chapters []types.ChapterItem, shouldAnalyze f
 		key := chapterCacheKey(text, fingerprint)
 		result.ChapterHashes[index] = key
 		if prior != nil && prior.ChapterHashes[index] == key {
-			result.Spans = append(result.Spans, priorByChapter[index]...)
-			continue
+			if stats, ok := priorStats[index]; ok {
+				result.Spans = append(result.Spans, priorByChapter[index]...)
+				result.ChapterStats = append(result.ChapterStats, stats)
+				continue
+			}
 		}
-		result.Spans = append(result.Spans, analyzeChapter(index, text, key, roster)...)
+		spans, stats := analyzeChapter(index, text, key, roster)
+		result.Spans = append(result.Spans, spans...)
+		result.ChapterStats = append(result.ChapterStats, stats)
 	}
 	return result
 }

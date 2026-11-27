@@ -24,6 +24,16 @@ type StoryAnalysisOverview struct {
 	ReadingEase          float64 `json:"reading_ease"`
 	MeanGradeLevel       float64 `json:"mean_grade_level"`
 	TempoScore           float64 `json:"tempo_score"`
+	// SpeakerShares ranks who speaks the book's dialogue, by share of all
+	// attributed dialogue words.
+	SpeakerShares []SpeakerShare `json:"speaker_shares,omitempty"`
+}
+
+// SpeakerShare is one character's slice of the book's spoken words.
+type SpeakerShare struct {
+	Name    string  `json:"name"`
+	Words   int     `json:"words"`
+	Percent float64 `json:"percent"`
 }
 
 type ChapterAnalysis struct {

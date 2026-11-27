@@ -2,6 +2,14 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02792] - 2026-11-27
+
+### Added
+- The Signals panel shows who speaks the book's dialogue, character by character.
+
+### Changed
+- Dialogue and tempo numbers now come from the attributed dialogue itself instead of a raw quote count.
+
 ## [1.1.02791] - 2026-11-27
 
 ### Added

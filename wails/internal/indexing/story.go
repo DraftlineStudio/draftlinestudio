@@ -69,15 +69,61 @@ func AnalyzeStory(book *types.BookData, progress func(types.StoryAnalysisProgres
 				ChapterTitle: item.chapter.Title,
 				Current:      current,
 				Total:        len(analyzable),
-				Percent:      83 + int(math.Round(float64(position)*16/float64(maxInt(1, len(analyzable))))),
+				Percent:      85 + int(math.Round(float64(position)*8/float64(maxInt(1, len(analyzable))))),
 			})
 		}
 		result.Chapters = append(result.Chapters, cachedStoryChapter(item.chapter, item.index, item.text))
 	}
 
+	shares := applyDialogueStats(book, result)
 	result.Overview = aggregateStoryOverview(result.Chapters)
+	result.Overview.SpeakerShares = shares
 	result.Observations = buildStoryObservations(result.Chapters, result.Overview)
 	return result
+}
+
+// applyDialogueStats replaces the quote-scan dialogue numbers with the
+// attribution layer's counts when the book carries current dialogue stats,
+// and ranks who speaks the book's attributed dialogue.
+func applyDialogueStats(book *types.BookData, result *types.StoryAnalysisData) []types.SpeakerShare {
+	data := book.Analysis.Dialogue
+	if data == nil || len(data.ChapterStats) == 0 {
+		return nil
+	}
+	byChapter := map[int]types.DialogueChapterStats{}
+	for _, stats := range data.ChapterStats {
+		byChapter[stats.ChapterIndex] = stats
+	}
+	speakerWords := map[string]int{}
+	var order []string
+	attributedWords := 0
+	for i := range result.Chapters {
+		chapter := &result.Chapters[i]
+		stats, ok := byChapter[chapter.ChapterIndex]
+		if !ok || stats.TotalWords == 0 {
+			continue
+		}
+		chapter.DialoguePercent = round1(percent(stats.DialogueWords, stats.TotalWords))
+		tempo := tempoScore(chapter.AverageSentenceWords, chapter.DialoguePercent, chapter.ShortSentencePercent, chapter.LongSentencePercent)
+		chapter.TempoScore = round1(tempo)
+		chapter.TempoLabel = tempoLabel(tempo)
+		for _, speaker := range stats.SpeakerWords {
+			if _, seen := speakerWords[speaker.Name]; !seen {
+				order = append(order, speaker.Name)
+			}
+			speakerWords[speaker.Name] += speaker.Words
+			attributedWords += speaker.Words
+		}
+	}
+	if attributedWords == 0 {
+		return nil
+	}
+	sort.SliceStable(order, func(i, j int) bool { return speakerWords[order[i]] > speakerWords[order[j]] })
+	shares := make([]types.SpeakerShare, 0, len(order))
+	for _, name := range order {
+		shares = append(shares, types.SpeakerShare{Name: name, Words: speakerWords[name], Percent: round1(percent(speakerWords[name], attributedWords))})
+	}
+	return shares
 }
 
 // storyChapterCache keeps each chapter's text-derived metrics keyed by its

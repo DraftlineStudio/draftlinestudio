@@ -226,3 +226,32 @@ func TestSpeakerEntityIDComesFromResolution(t *testing.T) {
 		t.Fatalf("expected entity-3, got %+v", data.Spans)
 	}
 }
+
+func TestAnalyzeCountsDialogueWordsPerSpeaker(t *testing.T) {
+	book := buildBook(
+		"<p>Mara pushed the door open.</p><p>“Nobody home tonight,” Mara said.</p><p>“Then we wait,” Quill said.</p>",
+		types.Character{ID: "c1", Name: "Mara"},
+		types.Character{ID: "c2", Name: "Quill"},
+	)
+	data := Analyze(&book, book.Body, nil)
+	if len(data.ChapterStats) != 1 {
+		t.Fatalf("expected stats for 1 chapter, got %d", len(data.ChapterStats))
+	}
+	stats := data.ChapterStats[0]
+	if stats.TotalWords == 0 || stats.DialogueWords != 6 {
+		t.Fatalf("unexpected word counts: %+v", stats)
+	}
+	words := map[string]int{}
+	for _, speaker := range stats.SpeakerWords {
+		words[speaker.Name] = speaker.Words
+	}
+	if words["Mara"] != 3 || words["Quill"] != 3 {
+		t.Fatalf("unexpected speaker words: %+v", stats.SpeakerWords)
+	}
+
+	book.Analysis.Dialogue = data
+	again := Analyze(&book, book.Body, nil)
+	if len(again.ChapterStats) != 1 || again.ChapterStats[0].DialogueWords != 6 {
+		t.Fatalf("stats lost on cached reuse: %+v", again.ChapterStats)
+	}
+}

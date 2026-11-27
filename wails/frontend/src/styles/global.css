@@ -9016,6 +9016,55 @@ html, body, #root {
 }
 
 /* One-line plain-language read: slightly larger serif than card excerpts. */
+.sg-speakers {
+    padding: 0 12px 10px;
+    flex-shrink: 0;
+}
+
+.sg-speakers .an-label {
+    display: block;
+    margin-bottom: 6px;
+}
+
+.sg-speaker-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 2px 0;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+}
+
+.sg-speaker-name {
+    width: 110px;
+    flex-shrink: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.sg-speaker-bar {
+    flex: 1;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(127, 127, 127, 0.18);
+    overflow: hidden;
+}
+
+.sg-speaker-bar span {
+    display: block;
+    height: 100%;
+    border-radius: 3px;
+    background: var(--accent, #7A9E7E);
+}
+
+.sg-speaker-pct {
+    width: 36px;
+    flex-shrink: 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
 .sg-oneline {
     padding: 0 12px 6px;
     flex-shrink: 0;

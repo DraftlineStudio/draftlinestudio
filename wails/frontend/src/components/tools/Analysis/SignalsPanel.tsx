@@ -196,6 +196,19 @@ export default function SignalsPanel() {
         </div>
       </div>
 
+      {(overview.speaker_shares?.length ?? 0) > 0 && (
+        <div className="sg-speakers">
+          <div className="an-label">Dialogue by character</div>
+          {overview.speaker_shares!.slice(0, 6).map(share => (
+            <div key={share.name} className="sg-speaker-row">
+              <span className="sg-speaker-name">{share.name}</span>
+              <span className="sg-speaker-bar"><span style={{ width: `${Math.min(100, share.percent)}%` }} /></span>
+              <span className="sg-speaker-pct">{share.percent.toFixed(0)}%</span>
+            </div>
+          ))}
+        </div>
+      )}
+
       <div className="sg-oneline">
         <div className="an-label">In one line</div>
         <div className="an-serif">{oneLine}</div>
