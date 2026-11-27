@@ -445,6 +445,32 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 			}
 		}
 
+		// 1d. Pronoun-tag elimination: in a two-hander, "he said" cannot be
+		//     the character the ledger establishes as she — so it is the
+		//     other one. Binds only with exactly two castable characters and
+		//     a strict contradiction, never on absent evidence.
+		if speaker == "" && p != pronounNone && len(roster) == 2 {
+			var excluded, remaining string
+			for _, entry := range roster {
+				e := evidence[entry.Key]
+				contradicts := false
+				for _, other := range []pronounIdx{pronounHe, pronounShe, pronounThey} {
+					if other != p && e.supports(other) {
+						contradicts = true
+					}
+				}
+				if contradicts {
+					excluded = entry.Key
+				} else {
+					remaining = entry.Key
+				}
+			}
+			if excluded != "" && remaining != "" {
+				speaker = remaining
+				confidence = "tag"
+			}
+		}
+
 		// 2. Pre-quote tag / action beat: name in the unquoted text before
 		//    the quote opens, or in the immediately preceding narration
 		//    sentence of the same paragraph.

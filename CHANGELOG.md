@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02808] - 2026-11-27
+
+### Fixed
+- In two character scenes, a she said or he said line now attributes to the only character it can be, so back and forth dialogue follows the trail.
+
 ## [1.1.02807] - 2026-11-27
 
 ### Fixed

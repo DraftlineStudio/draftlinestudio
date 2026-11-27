@@ -348,4 +348,15 @@ describe('in-sentence gender evidence (sync with Go rule 1c)', () => {
     const result = attributeSpeakers(input, ROSTER)
     expect(result.genderEvidence.get(MARCUS)?.she ?? 0).toBe(0)
   })
+
+  it('eliminates the established-gender speaker for a contrary pronoun tag (rule 1d)', () => {
+    const input = paragraphs(
+      'Renee narrowed her eyes at the ledger.',
+      '“Officer Webb,” she said evenly.',
+      '“Keeper,” he said.',
+    )
+    const result = attributeSpeakers(input, ROSTER).sentences
+    expect(result[1].speaker).toBe(RENEE)
+    expect(result[2].speaker).toBe(MARCUS)
+  })
 })

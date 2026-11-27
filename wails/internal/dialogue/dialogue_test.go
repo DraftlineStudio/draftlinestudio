@@ -314,6 +314,9 @@ func TestPronounTagBindsThroughInSentenceGender(t *testing.T) {
 	if got := byText("Say that again?"); got.Speaker != "corman" || got.Tier != "pretag" {
 		t.Fatalf("beat line: speaker=%q tier=%q", got.Speaker, got.Tier)
 	}
+	if got := byText("Keeper"); got.Speaker != "varga" || got.Tier != "tag" {
+		t.Fatalf("two-hander elimination did not bind the he-tag: speaker=%q tier=%q", got.Speaker, got.Tier)
+	}
 }
 
 func TestTiedGenderEvidenceBindsNobody(t *testing.T) {

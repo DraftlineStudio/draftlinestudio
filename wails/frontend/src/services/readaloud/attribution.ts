@@ -539,6 +539,26 @@ export function attributeSpeakers(
       }
     }
 
+    // 1d. Pronoun-tag elimination (sync with Go): in a two-hander, "he said"
+    //     cannot be the character the ledger establishes as she — so it is
+    //     the other one. Binds only with exactly two castable characters and
+    //     a strict contradiction, never on absent evidence.
+    if (!speaker && pronoun && roster.length === 2) {
+      let excluded: SpeakerKey | null = null
+      let remaining: SpeakerKey | null = null
+      for (const entry of roster) {
+        const evidence = genderEvidence.get(entry.key)
+        const contradicts = (['he', 'she', 'they'] as const)
+          .some(other => other !== pronoun && evidenceSupports(evidence, other))
+        if (contradicts) excluded = entry.key
+        else remaining = entry.key
+      }
+      if (excluded && remaining) {
+        speaker = remaining
+        confidence = 'tag'
+      }
+    }
+
     // 2. Pre-quote tag / action beat: name in the unquoted text before the
     //    quote opens, or in the immediately preceding narration sentence of
     //    the same paragraph.

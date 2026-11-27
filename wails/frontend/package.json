@@ -1,7 +1,7 @@
 {
   "name": "draftline",
   "private": true,
-  "version": "1.1.02807",
+  "version": "1.1.02808",
   "type": "module",
   "scripts": {
     "dev": "vite",
