@@ -8,6 +8,23 @@ import (
 	"draftline/internal/types"
 )
 
+// ChapterKeys returns the per-chapter cache key Analyze persists in
+// ChapterHashes, so consumers of a persisted ledger can detect chapters whose
+// text, cast, places, or narrator have changed since the facts were built.
+func ChapterKeys(book *types.BookData, chapters []types.ChapterItem) map[int]string {
+	roster := dialogue.ConfirmedRoster(book)
+	places := knownPlaces(book)
+	keys := map[int]string{}
+	for index, chapter := range chapters {
+		text := plaintext.StripHTMLForAnalysis(chapter.Content)
+		if strings.TrimSpace(text) == "" {
+			continue
+		}
+		keys[index] = CacheKey(text, roster, places, NarratorName(book, chapter.ID))
+	}
+	return keys
+}
+
 // Analyze produces the book's fact ledger. Chapters whose text, cast, and
 // known places are unchanged reuse their prior facts instead of recomputing.
 // It runs after entity resolution (place-kind entities seed the canon) and

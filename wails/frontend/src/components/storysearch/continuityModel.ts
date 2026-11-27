@@ -17,6 +17,7 @@ export function signalTone(signal: Pick<types.ContinuitySignal, 'severity' | 'so
 
 export function categoryLabel(value: string): string {
   if (value === 'knowledge') return 'Who knows what'
+  if (value === 'dialogue') return 'Dialogue'
   if (value === 'facts') return 'Story facts'
   if (value === 'chronology') return 'Chronology'
   if (value === 'structure') return 'Story structure'

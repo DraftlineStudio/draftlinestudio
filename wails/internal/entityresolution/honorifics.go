@@ -111,6 +111,29 @@ var DefaultHonorifics = map[string]bool{
 	"doctor":    true,
 }
 
+// givenNameAmbiguous marks DefaultHonorifics entries that double as common
+// given names, so they never prove a title without further evidence.
+var givenNameAmbiguous = map[string]bool{
+	"lance": true, "major": true, "maj": true, "master": true, "earl": true,
+	"duke": true, "duchess": true, "king": true, "queen": true, "prince": true,
+	"princess": true, "baron": true, "baroness": true, "count": true,
+	"countess": true, "marshal": true, "gen": true,
+}
+
+// UnambiguousHonorifics is DefaultHonorifics without the entries that double
+// as given names, for stripping titles from a bare name with no textual
+// evidence; the abbreviated period forms ("Maj.") stay provable through
+// IsHonorificAbbrev.
+var UnambiguousHonorifics = func() map[string]bool {
+	safe := make(map[string]bool, len(DefaultHonorifics))
+	for word := range DefaultHonorifics {
+		if !givenNameAmbiguous[word] {
+			safe[word] = true
+		}
+	}
+	return safe
+}()
+
 // honorificAbbrevs are ABBREVIATED honorifics ("Dr.", "Sgt."). Only these may
 // be followed by a period inside a name span — a full-word honorific ending
 // in a period ("...saluted the general.") is a sentence boundary, never part

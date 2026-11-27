@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 
+	"draftline/internal/entityresolution"
 	"draftline/internal/indexing"
 	"draftline/internal/storytimeline"
 	"draftline/internal/types"
@@ -52,6 +53,7 @@ func Build(book types.BookData) types.ContinuityReport {
 		report.Signals = append(report.Signals, clockSignals(timeline)...)
 		report.Signals = append(report.Signals, thinChapterSignals(book, timeline)...)
 	}
+	report.Signals = append(report.Signals, ledgerSignals(book)...)
 	sortSignals(report.Signals)
 	finishReport(&report, book)
 	return report
@@ -65,7 +67,9 @@ func characterSignals(book types.BookData) []types.ContinuitySignal {
 		}
 		source := firstCharacterSource(book, character.ID)
 		if character.MentionCount >= 5 && !hasGivenNameInBook(book, character) {
-			result = append(result, signal("missing-given-name", "characters", "review", character.Name+" has no established given name", fmt.Sprintf("%s appears %d times, but every accepted name form is still a single name or title plus surname. This may be intentional; review where a fuller identity would naturally appear.", character.Name, character.MentionCount), []string{character.ID}, []string{character.Name}, sourceList(source), .96))
+			if title, detail := missingNameWording(book, character); title != "" {
+				result = append(result, signal("missing-given-name", "characters", "review", title, detail, []string{character.ID}, []string{character.Name}, sourceList(source), .96))
+			}
 		}
 		chapters := nonzeroChapterMentions(character.ChapterMentions)
 		if len(chapters) == 1 && character.MentionCount <= 3 {
@@ -372,10 +376,9 @@ func hasGivenName(character types.Character) bool {
 }
 
 func personNameParts(value string) []string {
-	titles := map[string]bool{"captain": true, "chief": true, "colonel": true, "detective": true, "doctor": true, "dr": true, "lieutenant": true, "officer": true, "sergeant": true, "sgt": true, "staff": true}
 	result := []string{}
 	for _, part := range wordRe.FindAllString(strings.ToLower(value), -1) {
-		if !titles[part] {
+		if !entityresolution.UnambiguousHonorifics[part] {
 			result = append(result, part)
 		}
 	}
@@ -614,6 +617,8 @@ func categoryLabel(value string) string {
 		return "Characters"
 	case "knowledge":
 		return "Who knows what"
+	case "dialogue":
+		return "Dialogue"
 	case "facts":
 		return "Story facts"
 	case "chronology":

@@ -3,6 +3,8 @@ package plotwalk
 import (
 	"strings"
 	"testing"
+
+	"draftline/internal/dialogue"
 )
 
 func TestSceneBreakFacts(t *testing.T) {
@@ -687,5 +689,31 @@ func TestPlaceContext(t *testing.T) {
 		if got := PlaceContext(c.text, start, start+len(c.name)); got != c.want {
 			t.Errorf("PlaceContext(%q, %q) = %v, want %v", c.text, c.name, got, c.want)
 		}
+	}
+}
+
+func TestNameFormIgnoresGivenNameTitles(t *testing.T) {
+	roster := []dialogue.RosterEntry{{Key: "lance corman", Name: "Lance Corman"}}
+	facts := ExtractChapter(ChapterInput{Text: "Lance Corman crossed the yard. Lance Corman waved."}, roster)
+	forms := factsOfType(facts, "name.form")
+	if len(forms) != 1 || forms[0].Qualifier != "full" {
+		t.Fatalf("a given name doubling as a rank must stay a full name, got %#v", forms)
+	}
+}
+
+func TestFirstPersonPastAgeIsQualifiedAsPast(t *testing.T) {
+	text := "“I was 25 when I joined,” Mara said. “I’m 33 now,” Mara said."
+	facts := extract(t, text)
+	var present, past int
+	for _, fact := range factsOfType(facts, "attr.claim") {
+		switch fact.Qualifier {
+		case "age":
+			present++
+		case "age-past":
+			past++
+		}
+	}
+	if present != 1 || past != 1 {
+		t.Fatalf("expected one present and one past age claim, got present=%d past=%d", present, past)
 	}
 }

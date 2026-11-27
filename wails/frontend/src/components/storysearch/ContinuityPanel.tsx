@@ -39,7 +39,7 @@ export default function ContinuityPanel({ book, onNavigate, onCounts }: Props) {
       .catch(reason => { if (!cancelled) setError(String(reason)) })
       .finally(() => { if (!cancelled) setLoading(false) })
     return () => { cancelled = true }
-  }, [book.file_path, book.analysis?.evidence?.content_hash, book.analysis?.continuity?.decisions])
+  }, [book.file_path, book.analysis?.evidence?.content_hash, book.analysis?.continuity?.decisions, book.analysis?.plotwalk])
 
   useEffect(() => {
     onCounts?.(report ? { review: report.review_count, info: report.info_count } : null)

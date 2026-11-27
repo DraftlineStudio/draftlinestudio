@@ -32,7 +32,7 @@ var (
 	relativeTimeRe = regexp.MustCompile(`(?i)\b((?:a|an|one|two|three|four|five|six|seven|eight|nine|ten|several|few|\d+)\s+(?:minutes?|hours?|days?|weeks?|months?|years?)\s+(?:later|earlier|ago|before|after(?:ward|wards)?)|(?:later|earlier)\s+that\s+(?:morning|afternoon|evening|night|day)|the\s+(?:next|previous|following)\s+(?:morning|afternoon|evening|night|day|week|month|year))\b`)
 
 	ageRe            = regexp.MustCompile(`(?i)\b(\d{1,3})[- ]year[- ]old\b`)
-	firstPersonAgeRe = regexp.MustCompile(`(?i)\bI\s*(?:['’]m|\s+am|\s+was)\s+(\d{1,3})\b`)
+	firstPersonAgeRe = regexp.MustCompile(`(?i)\bI\s*(['’]m|\s+am|\s+was)\s+(\d{1,3})\b`)
 	ageUnitAfterRe   = regexp.MustCompile(`(?i)^\s*(minutes?|hours?|days?|weeks?|months?|miles?|feet|meters?|percent|pounds?|kilos?|dollars?|blocks?|steps?)\b`)
 
 	colorRe      = regexp.MustCompile(`(?i)\b(amber|auburn|black|blond|blonde|blue|brown|chestnut|gray|grey|green|hazel|red|silver|white|violet)\b`)

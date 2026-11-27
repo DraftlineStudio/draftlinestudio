@@ -17,7 +17,9 @@ import (
 func nameFacts(ctx *chapterContext) []types.Fact {
 	var facts []types.Fact
 	for _, entry := range ctx.roster {
-		head, titles := entityresolution.StripHonorifics(entry.Name, nil)
+		// A bare name proves a title only through the unambiguous set, so a
+		// given name like Lance or Earl is never mistaken for a rank.
+		head, titles := entityresolution.StripHonorifics(entry.Name, entityresolution.UnambiguousHonorifics)
 		tokens := entityresolution.TokenizeName(head)
 		sentIdx, start, end, observed := firstMention(ctx, entry.Key)
 		if sentIdx < 0 {
@@ -25,7 +27,7 @@ func nameFacts(ctx *chapterContext) []types.Fact {
 		}
 		sawHonorific := len(titles) > 0
 		for _, alias := range entry.Aliases {
-			if _, aliasTitles := entityresolution.StripHonorifics(alias, nil); len(aliasTitles) > 0 {
+			if _, aliasTitles := entityresolution.StripHonorifics(alias, entityresolution.UnambiguousHonorifics); len(aliasTitles) > 0 {
 				sawHonorific = true
 			}
 		}
@@ -75,7 +77,7 @@ func honorificBeforeAnyMention(ctx *chapterContext, key string) bool {
 				continue
 			}
 			last := words[len(words)-1].word
-			if entityresolution.DefaultHonorifics[strings.ToLower(strings.TrimSuffix(last, "."))] ||
+			if entityresolution.UnambiguousHonorifics[strings.ToLower(strings.TrimSuffix(last, "."))] ||
 				entityresolution.IsHonorificAbbrev(last) {
 				return true
 			}

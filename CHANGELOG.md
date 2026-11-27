@@ -2,6 +2,15 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02790] - 2026-11-27
+
+### Added
+- New plot inspections flag ambiguous speakers in crowded scenes, conflicting ages, conflicting injury sides, conflicting place descriptions, and former place names still in use.
+
+### Fixed
+- Characters known only by a title and surname are no longer described as missing a given name when the title proves otherwise.
+- Common given names that double as titles, like Lance or Earl, are no longer treated as ranks.
+
 ## [1.1.02789] - 2026-11-27
 
 ### Fixed

@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { types } from '../../../wailsjs/go/models'
 import {
+  categoryLabel,
   chapterRange,
   evidenceCards,
   filterSignals,
@@ -55,6 +56,15 @@ describe('kindLabel', () => {
   })
   it('strips the fingerprint prefix and underscores', () => {
     expect(kindLabel('fingerprint-canon_conflict')).toBe('Canon conflict')
+  })
+})
+
+describe('categoryLabel', () => {
+  it('labels the ledger dialogue category', () => {
+    expect(categoryLabel('dialogue')).toBe('Dialogue')
+  })
+  it('keeps the characters fallback', () => {
+    expect(categoryLabel('characters')).toBe('Characters')
   })
 })
 

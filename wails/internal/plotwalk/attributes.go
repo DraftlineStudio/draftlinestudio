@@ -75,8 +75,13 @@ func firstPersonAttributes(ctx *chapterContext, sentIdx int) []types.Fact {
 		quoted := ctx.input.Text[quote[0]:quote[1]]
 		if match := firstPersonAgeRe.FindStringSubmatchIndex(quoted); match != nil {
 			if !ageUnitAfterRe.MatchString(quoted[match[1]:]) {
+				// "I was 25" claims a past age, not a current one.
+				qualifier := "age"
+				if strings.TrimSpace(strings.ToLower(quoted[match[2]:match[3]])) == "was" {
+					qualifier = "age-past"
+				}
 				facts = append(facts, ctx.fact("attr.claim", sentIdx, quote[0]+match[0], quote[0]+match[1],
-					[]string{speaker}, quoted[match[2]:match[3]]+" years old", "age", "first-person:"+ctx.tierOf[sentIdx], .8))
+					[]string{speaker}, quoted[match[4]:match[5]]+" years old", qualifier, "first-person:"+ctx.tierOf[sentIdx], .8))
 			}
 		}
 		if cue := injuryCueRe.FindStringIndex(quoted); cue != nil && firstPersonNear(quoted, cue[0]) {
