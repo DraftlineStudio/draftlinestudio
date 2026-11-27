@@ -22,6 +22,7 @@ export default function ApplicationSection({
   analysisCPUProfile, setAnalysisCPUProfile,
   bookFont, setBookFont,
   editorFontSize, setEditorFontSize,
+  uiScale, setUIScale,
   onBrowse,
 }: ApplicationSectionProps) {
   const updateCheckEnabled = useAppStore(s => s.settings.update_check_enabled)
@@ -253,6 +254,25 @@ export default function ApplicationSection({
         <div className="settings-hint">
           Brightens text toward white on a slightly deeper page in the dark theme, and deepens text against whiter panels in the light theme, for easier reading.
         </div>
+      </div>
+
+      <div className="dialog-field">
+        <label className="dialog-label">Interface Size</label>
+        <div className="settings-theme-row">
+          <button className={`settings-theme-btn${uiScale === 'compact' ? ' active' : ''}`} onClick={() => setUIScale('compact')}>
+            Compact
+          </button>
+          <button className={`settings-theme-btn${uiScale === 'normal' ? ' active' : ''}`} onClick={() => setUIScale('normal')}>
+            Normal
+          </button>
+          <button className={`settings-theme-btn${uiScale === 'large' ? ' active' : ''}`} onClick={() => setUIScale('large')}>
+            Large
+          </button>
+          <button className={`settings-theme-btn${uiScale === 'larger' ? ' active' : ''}`} onClick={() => setUIScale('larger')}>
+            Larger
+          </button>
+        </div>
+        <div className="settings-hint">Sizes the whole interface, labels and panels included. The editor's own text size is set below.</div>
       </div>
 
       <div className="settings-section-label">Editor Display</div>

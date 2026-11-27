@@ -57,6 +57,8 @@ export interface AppSettings {
   // Editor display
   book_font: string
   editor_font_size: 'small' | 'normal' | 'large'  // Editor display size: 12/14/16
+  ui_scale: 'compact' | 'normal' | 'large' | 'larger'  // Whole-interface size
+  scratchpad_font_size: string  // Scratch-note text size in px, '' for default
   // Sidebar
   sidebar_panel_width: number
   sidebar_active_section: string // glyph section id, or '' when closed
@@ -175,6 +177,8 @@ const DEFAULT_SETTINGS: AppSettings = {
   prose_guide: '',
   book_font: 'Merriweather',
   editor_font_size: 'normal',
+  ui_scale: 'normal',
+  scratchpad_font_size: '',
   sidebar_panel_width: 280,
   sidebar_active_section: 'dashboard',
   update_check_enabled: true,
@@ -231,6 +235,8 @@ export const useAppStore = create<AppStore>((set, get) => ({
         colorblind_mode: (['protan', 'deutan', 'tritan'] as const).find(m => m === raw.colorblind_mode) ?? '',
         high_contrast: raw.high_contrast === true,
         editor_font_size: (raw.editor_font_size as AppSettings['editor_font_size']) || 'normal',
+        ui_scale: (['compact', 'large', 'larger'] as const).find(s => s === raw.ui_scale) ?? 'normal',
+        scratchpad_font_size: typeof raw.scratchpad_font_size === 'string' ? raw.scratchpad_font_size : '',
         characters_lane_view: raw.characters_lane_view === 'heat' || raw.characters_lane_view === 'weave'
           ? raw.characters_lane_view
           : 'grid',

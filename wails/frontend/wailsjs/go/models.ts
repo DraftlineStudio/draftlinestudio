@@ -1282,6 +1282,8 @@ export namespace types {
 	    prose_guide: string;
 	    book_font: string;
 	    editor_font_size: string;
+	    ui_scale?: string;
+	    scratchpad_font_size?: string;
 	    sidebar_panel_width: number;
 	    sidebar_active_section: string;
 	    update_check_enabled: boolean;
@@ -1337,6 +1339,8 @@ export namespace types {
 	        this.prose_guide = source["prose_guide"];
 	        this.book_font = source["book_font"];
 	        this.editor_font_size = source["editor_font_size"];
+	        this.ui_scale = source["ui_scale"];
+	        this.scratchpad_font_size = source["scratchpad_font_size"];
 	        this.sidebar_panel_width = source["sidebar_panel_width"];
 	        this.sidebar_active_section = source["sidebar_active_section"];
 	        this.update_check_enabled = source["update_check_enabled"];
@@ -1805,6 +1809,7 @@ export namespace types {
 	    updated?: string;
 	    excluded?: boolean;
 	    system?: string;
+	    group?: string;
 	
 	    static createFrom(source: any = {}) {
 	        return new PlannerNote(source);
@@ -1818,6 +1823,7 @@ export namespace types {
 	        this.updated = source["updated"];
 	        this.excluded = source["excluded"];
 	        this.system = source["system"];
+	        this.group = source["group"];
 	    }
 	}
 	export class PlannerLink {

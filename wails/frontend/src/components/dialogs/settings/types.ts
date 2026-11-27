@@ -11,6 +11,7 @@ export type AIProvider = 'claude' | 'openai' | ''
 export type ThemeMode = 'light' | 'dark' | 'auto'
 export type ColorblindMode = '' | 'protan' | 'deutan' | 'tritan'
 export type EditorFontSize = 'small' | 'normal' | 'large'
+export type UIScale = 'compact' | 'normal' | 'large' | 'larger'
 export type AnalysisCPUProfile = 'adaptive' | 'gentle' | 'balanced' | 'fast'
 
 export type ClaudeCodeSetupStep = 'idle' | 'running' | 'auth' | 'auth-waiting' | 'done' | 'error'
@@ -48,6 +49,8 @@ export interface ApplicationSectionProps {
   setBookFont: (v: string) => void
   editorFontSize: EditorFontSize
   setEditorFontSize: (v: EditorFontSize) => void
+  uiScale: UIScale
+  setUIScale: (v: UIScale) => void
   onBrowse: () => void
 }
 

@@ -6,7 +6,7 @@ import { useAppStore } from '../../../store/appStore'
 import { CheckClaudeCode, SetupClaudeCode, OpenClaudeAuth, CheckCodexCLI, SetupCodexCLI, OpenCodexAuth, GetAppVersion, SetAPIKey, ClearAPIKey } from '../../../../wailsjs/go/main/App'
 import { EventsOn } from '../../../../wailsjs/runtime/runtime'
 import type { types } from '../../../../wailsjs/go/models'
-import type { SettingsSection, AIMode, AIProvider, ThemeMode, ColorblindMode, EditorFontSize, AnalysisCPUProfile, ClaudeCodeSetupStep } from './types'
+import type { SettingsSection, AIMode, AIProvider, ThemeMode, ColorblindMode, EditorFontSize, UIScale, AnalysisCPUProfile, ClaudeCodeSetupStep } from './types'
 import ApplicationSection from './ApplicationSection'
 import AuthorSection from './AuthorSection'
 import AIStudioSection from './AIStudioSection'
@@ -105,6 +105,7 @@ export default function AppSettingsDialog() {
   // Editor display
   const [bookFont, setBookFont]             = useState(settings.book_font)
   const [editorFontSize, setEditorFontSize] = useState<EditorFontSize>(settings.editor_font_size)
+  const [uiScale, setUIScale]               = useState<UIScale>(settings.ui_scale || 'normal')
 
   // Check CLI status when AI section opened
   useEffect(() => {
@@ -279,6 +280,7 @@ export default function AppSettingsDialog() {
       prose_guide: proseGuide,
       book_font: bookFont,
       editor_font_size: editorFontSize,
+      ui_scale: uiScale,
     })
     await loadSettings() // refresh has_api_key from the backend
     closeSettings()
@@ -399,6 +401,7 @@ export default function AppSettingsDialog() {
                 analysisCPUProfile={analysisCPUProfile} setAnalysisCPUProfile={setAnalysisCPUProfile}
                 bookFont={bookFont} setBookFont={setBookFont}
                 editorFontSize={editorFontSize} setEditorFontSize={setEditorFontSize}
+                uiScale={uiScale} setUIScale={setUIScale}
                 onBrowse={handleBrowse}
               />
             )}

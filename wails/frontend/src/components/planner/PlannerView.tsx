@@ -10,9 +10,10 @@ import type { PlannerLane } from '../../types/draftline'
 import {
   BEAT_NAMES, beatMarks, bookChapters, chapterLabel, codexPeople, columnConnectors, countWords,
   deadCardChapterExists, deadCardOrigin, displayCards,
-  ensurePlanner, laneChips, laneRows, LATER_COLUMN_ID, layoutMetrics, MAIN_LANE_ID, relativeStamp, STATUS_COLORS, whoText,
+  ensurePlanner, laneChips, laneRows, LATER_COLUMN_ID, layoutMetrics, MAIN_LANE_ID, relativeStamp, scratchFontPx, STATUS_COLORS, whoText,
   type CodexPerson, type DisplayCard, type PlannerChapter,
 } from './plannerModel'
+import { useAppStore } from '../../store/appStore'
 import { generatedSynopsis, synopsisEntries, synopsisText, synopsisTrace } from './plannerSynopsis'
 import PlannerDialogs from './PlannerDialogs'
 import { useDragAutoScroll } from './useDragAutoScroll'
@@ -299,6 +300,7 @@ function DeadCardList() {
 
 function ScratchView() {
   const { noteId, noteMono, updateNote, newNote } = usePlannerStore(useShallow(s => ({ noteId: s.noteId, noteMono: s.noteMono, updateNote: s.updateNote, newNote: s.newNote })))
+  const scratchFont = useAppStore(s => scratchFontPx(s.settings.scratchpad_font_size))
   const book = useBookStore(s => s.book)
   const planner = ensurePlanner(book)
   const note = planner.notes.find(n => n.id === noteId) ?? null
@@ -318,6 +320,7 @@ function ScratchView() {
       {isDead && <DeadCardList />}
       <textarea
         className={`pl-scratch-text${noteMono ? ' mono' : ''}`}
+        style={scratchFont ? { fontSize: `${scratchFont}px` } : undefined}
         value={note.body}
         onChange={e => updateNote(note.id, { body: e.target.value })}
         placeholder="Write anything. Headings, lists, beat names, or loose prose. Nothing here touches the manuscript or the timeline until you propose cards."

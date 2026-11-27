@@ -674,3 +674,39 @@ export function parseOutline(text: string, codex: CodexPerson[], lanes: PlannerL
   }
   return { proposals: compacted, lanes: proposedLanes, characters: prepared.characters }
 }
+
+// ── Scratchpad presentation ─────────────────────────────────────────────────
+
+export interface NoteGroup { name: string; notes: PlannerNote[] }
+
+// Scratchpad list order: ungrouped notes first, then groups alphabetically,
+// with system notes (Dead Ideas) always last.
+export function groupedNotes(notes: PlannerNote[]): NoteGroup[] {
+  const groups = new Map<string, PlannerNote[]>()
+  const system: PlannerNote[] = []
+  for (const note of notes) {
+    if (note.system) { system.push(note); continue }
+    const name = (note.group ?? '').trim()
+    const bucket = groups.get(name)
+    if (bucket) bucket.push(note)
+    else groups.set(name, [note])
+  }
+  const named = [...groups.keys()].filter(Boolean).sort((a, b) => a.localeCompare(b))
+  const result: NoteGroup[] = []
+  const ungrouped = groups.get('')
+  if (ungrouped) result.push({ name: '', notes: ungrouped })
+  for (const name of named) result.push({ name, notes: groups.get(name)! })
+  if (system.length) result.push({ name: '', notes: system })
+  return result
+}
+
+export const SCRATCH_FONT_MIN = 11
+export const SCRATCH_FONT_MAX = 22
+
+// The writer's saved scratchpad text size in px, or 0 for the stylesheet
+// default.
+export function scratchFontPx(setting: string): number {
+  const value = Number.parseInt(setting, 10)
+  if (!Number.isFinite(value)) return 0
+  return Math.min(SCRATCH_FONT_MAX, Math.max(SCRATCH_FONT_MIN, value))
+}

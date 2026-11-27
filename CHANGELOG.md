@@ -2,6 +2,13 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02791] - 2026-11-27
+
+### Added
+- An interface size setting scales every label, panel, and dialog for easier reading.
+- The scratchpad has its own text size controls.
+- Scratchpad notes can be gathered under group headings.
+
 ## [1.1.02790] - 2026-11-27
 
 ### Added

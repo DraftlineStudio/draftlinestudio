@@ -210,6 +210,12 @@ export default function App() {
     else document.body.removeAttribute('data-colorblind')
   }, [settings.colorblind_mode])
 
+  // Interface size rides on <body> so the zoom covers every surface at once
+  useEffect(() => {
+    if (settings.ui_scale && settings.ui_scale !== 'normal') document.body.setAttribute('data-ui-scale', settings.ui_scale)
+    else document.body.removeAttribute('data-ui-scale')
+  }, [settings.ui_scale])
+
   // High contrast rides on <body> the same way
   useEffect(() => {
     if (settings.high_contrast) document.body.setAttribute('data-contrast', 'high')

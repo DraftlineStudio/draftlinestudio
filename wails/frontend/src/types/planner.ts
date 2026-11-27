@@ -55,6 +55,8 @@ export interface PlannerNote {
   updated?: string
   excluded?: boolean
   system?: 'dead' | string
+  // Optional writer-chosen heading the scratchpad lists the note under.
+  group?: string
 }
 
 // A card taken off the timeline, kept whole so Reinstate can put it back

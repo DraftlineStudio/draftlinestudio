@@ -94,6 +94,10 @@ type AppSettings struct {
 	// not here.
 	BookFont          string `json:"book_font"`
 	EditorFontSize    string `json:"editor_font_size"` // "small"|"normal"|"large" (12/14/16px)
+	// UIScale sizes the whole interface: "compact"|"normal"|"large"|"larger".
+	UIScale string `json:"ui_scale,omitempty"`
+	// ScratchpadFontSize is the scratch-note text size in px, "" for default.
+	ScratchpadFontSize string `json:"scratchpad_font_size,omitempty"`
 	SidebarPanelWidth int    `json:"sidebar_panel_width"`
 	// SidebarActiveSection remembers which tools-sidebar pane is open
 	// ("dashboard", "characters", "ai", …); "" means the sidebar is closed.

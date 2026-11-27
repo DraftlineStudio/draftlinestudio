@@ -189,6 +189,22 @@
     --check-style: #D39A45;
 }
 
+/* ===== INTERFACE SIZE =====
+   Applied from <body data-ui-scale>: one zoom covers every surface, so
+   labels, panels, and dialogs grow together. Editor text size stays its
+   own setting on top of this. */
+body[data-ui-scale='compact'] {
+    zoom: 0.9;
+}
+
+body[data-ui-scale='large'] {
+    zoom: 1.12;
+}
+
+body[data-ui-scale='larger'] {
+    zoom: 1.25;
+}
+
 /* ===== HIGH CONTRAST =====
    Applied from <body data-contrast="high">: text moves toward the theme's
    pole (white on dark, black on light) while the surfaces underneath shift
@@ -3975,6 +3991,52 @@ html, body, #root {
     outline: none;
     border-color: var(--app-accent);
     background: var(--bg-input);
+}
+
+.scratchpad-dock-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    width: 100%;
+    padding: 6px 10px 4px;
+    border: 0;
+    background: none;
+    color: var(--text-muted);
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    cursor: pointer;
+    text-align: left;
+}
+
+.scratchpad-dock-group:hover {
+    color: var(--text-secondary);
+}
+
+.scratchpad-dock-group-arrow {
+    font-size: 9px;
+}
+
+.scratchpad-dock-group-count {
+    margin-left: auto;
+    font-weight: 400;
+}
+
+.scratchpad-dock-groupname {
+    width: 90px;
+    flex-shrink: 0;
+    padding: 4px 8px;
+    border: 1px solid var(--border, #323438);
+    border-radius: 4px;
+    background: var(--bg-editor);
+    color: var(--text-secondary);
+    font-size: 11px;
+}
+
+.scratchpad-dock-groupname:focus {
+    outline: none;
+    border-color: var(--accent, #7A9E7E);
 }
 
 .scratchpad-dock-text {

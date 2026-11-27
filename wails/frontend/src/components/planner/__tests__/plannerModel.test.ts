@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   bookChapters, codexPeople, columnConnectors, deadCardChapterExists, deadCardOrigin, displayCards, emptyPlanner, ensurePlanner,
-  laneRows, layoutMetrics, MAIN_LANE_ID, onlyNewOutlineProposals, parseOutline, rebindWho, statusOf,
+  groupedNotes, laneRows, layoutMetrics, MAIN_LANE_ID, onlyNewOutlineProposals, parseOutline, rebindWho,
+  scratchFontPx, SCRATCH_FONT_MAX, SCRATCH_FONT_MIN, statusOf,
   whoIncludes, whoNames, whoText, type CodexPerson, type PlannerChapter,
 } from '../plannerModel'
 import { generatedSynopsis, synopsisMarkdown } from '../plannerSynopsis'
@@ -296,5 +297,39 @@ describe('who names survive re-indexing', () => {
     expect(rebindWho(['c-gone'], reindexed)).toEqual({ who: ['c-gone'], who_names: ['c-gone'] })
     expect(whoIncludes(card, reindexed[2], reindexed)).toBe(true)
     expect(whoIncludes(card, reindexed[1], reindexed)).toBe(false)
+  })
+})
+
+describe('groupedNotes', () => {
+  const note = (id: string, group?: string, system?: string) =>
+    ({ id, title: id, body: '', group, system })
+
+  it('lists ungrouped first, groups alphabetically, system notes last', () => {
+    const groups = groupedNotes([
+      note('dead', undefined, 'dead'),
+      note('b1', 'Worldbuilding'),
+      note('loose'),
+      note('a1', 'Characters'),
+      note('b2', 'Worldbuilding'),
+    ])
+    expect(groups.map(g => g.name)).toEqual(['', 'Characters', 'Worldbuilding', ''])
+    expect(groups[0].notes.map(n => n.id)).toEqual(['loose'])
+    expect(groups[2].notes.map(n => n.id)).toEqual(['b1', 'b2'])
+    expect(groups[3].notes.map(n => n.id)).toEqual(['dead'])
+  })
+
+  it('treats a blank or whitespace group as ungrouped', () => {
+    const groups = groupedNotes([note('x', '  '), note('y', '')])
+    expect(groups).toHaveLength(1)
+    expect(groups[0].name).toBe('')
+  })
+})
+
+describe('scratchFontPx', () => {
+  it('parses and clamps the saved size, with 0 for the default', () => {
+    expect(scratchFontPx('')).toBe(0)
+    expect(scratchFontPx('16')).toBe(16)
+    expect(scratchFontPx('5')).toBe(SCRATCH_FONT_MIN)
+    expect(scratchFontPx('99')).toBe(SCRATCH_FONT_MAX)
   })
 })

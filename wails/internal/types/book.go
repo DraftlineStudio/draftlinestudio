@@ -215,6 +215,9 @@ type PlannerNote struct {
 	Updated  string `json:"updated,omitempty"`
 	Excluded bool   `json:"excluded,omitempty"`
 	System   string `json:"system,omitempty"`
+	// Group is an optional writer-chosen heading the scratchpad lists the
+	// note under; "" means ungrouped.
+	Group string `json:"group,omitempty"`
 }
 
 // DeadPlannerCard is a card taken off the timeline, kept whole so the
