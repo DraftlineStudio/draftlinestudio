@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02819] - 2026-11-28
+
+### Fixed
+- Ambiguous speaker inspections no longer question replies whose speaker already holds the floor in the same exchange, which clears the flood of flags on tagged back-and-forth conversations.
+
 ## [1.1.02818] - 2026-11-28
 
 ### Fixed
