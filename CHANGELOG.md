@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02815] - 2026-11-27
+
+### Fixed
+- Books analyzed on the previous build recompute their facts so the scene presence fixes reach existing books.
+
 ## [1.1.02814] - 2026-11-27
 
 ### Fixed
