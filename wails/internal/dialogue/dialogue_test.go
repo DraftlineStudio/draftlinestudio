@@ -255,3 +255,42 @@ func TestAnalyzeCountsDialogueWordsPerSpeaker(t *testing.T) {
 		t.Fatalf("stats lost on cached reuse: %+v", again.ChapterStats)
 	}
 }
+
+func TestBeatAttributionBySurnamePart(t *testing.T) {
+	book := buildBook(
+		"<p>Renee Corman and Quill argued by the window while Mara watched.</p><p>Corman tilted her head slightly. “I'm sorry?”</p>",
+		types.Character{ID: "c1", Name: "Renee Corman"},
+		types.Character{ID: "c2", Name: "Quill"},
+		types.Character{ID: "c3", Name: "Mara"},
+	)
+	data := Analyze(&book, book.Body, nil)
+	var speaker, tier string
+	for _, span := range data.Spans {
+		if span.SpeakerName != "" {
+			speaker, tier = span.SpeakerName, span.Attribution
+		}
+	}
+	if speaker != "Renee Corman" || tier != "pretag" {
+		t.Fatalf("surname beat not attributed: speaker=%q tier=%q spans=%+v", speaker, tier, data.Spans)
+	}
+}
+
+func TestSharedSurnamePartIdentifiesNobody(t *testing.T) {
+	roster := confirmedRoster(&types.BookData{StoryBible: types.StoryBible{Characters: []types.Character{
+		{ID: "c1", Name: "Marcus Webb"},
+		{ID: "c2", Name: "Sarah Webb"},
+	}}})
+	for _, member := range roster {
+		for _, alias := range member.entry.Aliases {
+			if strings.EqualFold(alias, "Webb") {
+				t.Fatalf("shared surname derived for %s: %v", member.entry.Name, member.entry.Aliases)
+			}
+			if strings.EqualFold(alias, "Marcus") || strings.EqualFold(alias, "Sarah") {
+				continue
+			}
+		}
+	}
+	if len(roster) != 2 {
+		t.Fatalf("roster lost members: %+v", roster)
+	}
+}

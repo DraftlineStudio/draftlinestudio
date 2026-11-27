@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02793] - 2026-11-27
+
+### Fixed
+- Dialogue following an action that names a character by surname or given name alone now attributes to that character instead of being flagged as ambiguous.
+
 ## [1.1.02792] - 2026-11-27
 
 ### Added
@@ -13,7 +18,7 @@ All notable changes to Draftline are listed here, newest first.
 ## [1.1.02791] - 2026-11-27
 
 ### Added
-- An interface size setting scales every label, panel, and dialog for easier reading.
+- An interface size setting scales every label, panel, and dialog.
 - The scratchpad has its own text size controls.
 - Scratchpad notes can be gathered under group headings.
 

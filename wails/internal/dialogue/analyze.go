@@ -8,8 +8,10 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
+	"unicode"
 
 	"draftline/internal/plaintext"
 	"draftline/internal/types"
@@ -76,7 +78,84 @@ func confirmedRoster(book *types.BookData) []rosterCharacter {
 			name:        name,
 		})
 	}
+	expandNameParts(roster)
 	return roster
+}
+
+// nonIdentifyingParts mirrors the Read Aloud twin's list (cast.ts): honorifics
+// and connectives never identify a character on their own.
+var nonIdentifyingParts = map[string]bool{
+	"mr": true, "mrs": true, "ms": true, "miss": true, "dr": true, "sir": true,
+	"lady": true, "lord": true, "madam": true, "dame": true, "detective": true,
+	"officer": true, "sergeant": true, "captain": true, "lieutenant": true,
+	"colonel": true, "general": true, "major": true, "agent": true,
+	"professor": true, "doctor": true, "judge": true, "father": true,
+	"mother": true, "sister": true, "brother": true, "aunt": true,
+	"uncle": true, "the": true, "old": true, "young": true, "saint": true,
+	"st": true, "van": true, "von": true, "del": true, "de": true, "la": true,
+	"le": true,
+}
+
+var namePartSplitRe = regexp.MustCompile(`[\s-]+`)
+
+// nameParts returns the individually identifying capitalized words of a name
+// ("Renee Alvarez" → Renee, Alvarez), the Read Aloud twin's rule: dialogue
+// beats usually use just the surname or given name, and entity resolution
+// does not always record each part as an alias.
+func nameParts(alias string) []string {
+	var parts []string
+	for _, part := range namePartSplitRe.Split(alias, -1) {
+		part = strings.Map(func(r rune) rune {
+			if unicode.IsLetter(r) || r == '\'' || r == '’' {
+				return r
+			}
+			return -1
+		}, part)
+		runes := []rune(part)
+		if len(runes) < 3 || !unicode.IsUpper(runes[0]) || nonIdentifyingParts[strings.ToLower(part)] {
+			continue
+		}
+		parts = append(parts, part)
+	}
+	return parts
+}
+
+// expandNameParts adds derived name parts as aliases; a part claimed by more
+// than one character ("Webb" of Marcus Webb and Sarah Webb) identifies nobody
+// and is added for no one. A character's explicit names always stand.
+func expandNameParts(roster []rosterCharacter) {
+	claims := map[string]int{}
+	derived := make([][]string, len(roster))
+	for i, member := range roster {
+		have := map[string]bool{strings.ToLower(member.entry.Name): true}
+		for _, alias := range member.entry.Aliases {
+			have[strings.ToLower(strings.TrimSpace(alias))] = true
+		}
+		seen := map[string]bool{}
+		for _, source := range append([]string{member.entry.Name}, member.entry.Aliases...) {
+			for _, part := range nameParts(source) {
+				key := strings.ToLower(part)
+				if have[key] || seen[key] {
+					continue
+				}
+				seen[key] = true
+				derived[i] = append(derived[i], part)
+			}
+		}
+		for key := range seen {
+			claims[key]++
+		}
+		for key := range have {
+			claims[key]++
+		}
+	}
+	for i := range roster {
+		for _, part := range derived[i] {
+			if claims[strings.ToLower(part)] <= 1 {
+				roster[i].entry.Aliases = append(roster[i].entry.Aliases, part)
+			}
+		}
+	}
 }
 
 // rosterFingerprint folds everything attribution depends on besides the
