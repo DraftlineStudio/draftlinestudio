@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02795] - 2026-11-27
+
+### Fixed
+- The window no longer shows a gap below the interface at Compact size or hides the bottom bar at the larger sizes.
+
 ## [1.1.02794] - 2026-11-27
 
 ### Fixed
