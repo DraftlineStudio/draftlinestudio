@@ -65,7 +65,7 @@ func presenceFacts(ctx *chapterContext) []types.Fact {
 
 		// A character who speaks is on the page even if narration never
 		// named them in this scene.
-		if speaker, ok := ctx.speakerOf[i]; ok && !seen[speaker] {
+		if speaker, ok := ctx.speakerOf[i]; ok && !seen[speaker] && !ctx.recalled[i] {
 			facts = append(facts, ctx.fact("presence.mention", i, sent.Start, sent.End, []string{speaker}, "", "speaker", "attribution:"+ctx.tierOf[i], .8))
 			seen[speaker] = true
 		}

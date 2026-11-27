@@ -32,17 +32,21 @@ func speechFacts(ctx *chapterContext) []types.Fact {
 		if speaker == "" || speaker == "narrator" {
 			speaker = "unknown"
 		}
+		object := ""
+		if ctx.recalled[i] {
+			object = "recalled"
+		}
 		if speaker == "unknown" || weakTiers[sent.Tier] {
 			var subjects []string
 			if speaker != "unknown" {
 				subjects = []string{speaker}
 			}
-			facts = append(facts, ctx.fact("speech.unattributed", i, start, end, subjects, "", sent.Tier, "attribution:"+sent.Tier, sent.Confidence))
+			facts = append(facts, ctx.fact("speech.unattributed", i, start, end, subjects, object, sent.Tier, "attribution:"+sent.Tier, sent.Confidence))
 			continue
 		}
 		ctx.speakerOf[i] = speaker
 		ctx.tierOf[i] = sent.Tier
-		facts = append(facts, ctx.fact("speech.line", i, start, end, []string{speaker}, "", sent.Tier, "attribution:"+sent.Tier, sent.Confidence))
+		facts = append(facts, ctx.fact("speech.line", i, start, end, []string{speaker}, object, sent.Tier, "attribution:"+sent.Tier, sent.Confidence))
 	}
 	return facts
 }

@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"regexp"
 	"sort"
 	"strings"
 
@@ -44,6 +45,9 @@ type chapterContext struct {
 	// the speech producer for the producers that bind facts to speakers.
 	speakerOf map[int]string
 	tierOf    map[int]string
+	// recalled[i] marks remembered dialogue — "Ruiz had said" — which keeps
+	// its speaker for playback but places nobody in the scene.
+	recalled []bool
 	// ner and tokensBySent hold prose/v3 entity spans and POS-tagged tokens,
 	// computed together on first use (ner.go).
 	ner          []nerSpan
@@ -96,6 +100,7 @@ func newChapterContext(input ChapterInput, roster []dialogue.RosterEntry) *chapt
 		scene:     make([]int, len(sents)),
 		speakerOf: map[int]string{},
 		tierOf:    map[int]string{},
+		recalled:  make([]bool, len(sents)),
 	}
 	for _, entry := range roster {
 		ctx.nameOf[entry.Key] = entry.Name
@@ -111,8 +116,40 @@ func newChapterContext(input ChapterInput, roster []dialogue.RosterEntry) *chapt
 		ctx.scene[i] = scene
 		ctx.mentions[i] = finder.Find(sent.Text)
 	}
+	for i, sent := range sents {
+		if sent.Kind == "narration" || len(sent.QuotedRanges) == 0 {
+			continue
+		}
+		switch {
+		case recalledTagRe.MatchString(sent.Unquoted):
+			ctx.recalled[i] = true
+		case sent.Tier == "pretag" && i > 0 && sents[i-1].Kind == "narration" && pluperfectRe.MatchString(sents[i-1].Text):
+			ctx.recalled[i] = true
+		default:
+			for j := i - 1; j >= 0; j-- {
+				if sents[j].Kind == "narration" {
+					continue
+				}
+				sameParagraph := sents[i].Block == sents[j].Block
+				continued := sent.Tier == "continuation" && sents[i].Block-sents[j].Block <= 1
+				if sameParagraph || continued {
+					ctx.recalled[i] = ctx.recalled[j]
+				}
+				break
+			}
+		}
+	}
 	return ctx
 }
+
+// recalledTagRe spots a pluperfect or conditional dialogue tag ("had said",
+// "would say"): the quote is remembered, not spoken in the scene.
+var recalledTagRe = regexp.MustCompile(`(?i)\b(?:had|would)\s+(?:just\s+)?(?:said|says|asked|told|replied|answered|whispered|muttered|shouted|called|added|warned|promised)\b`)
+
+// pluperfectRe marks a pretag anchor whose opening clause is set in
+// remembered time ("Ruiz had just shrugged."), not one that merely contains
+// a subordinate pluperfect ("the way he had been trained").
+var pluperfectRe = regexp.MustCompile(`^\W*\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?\s+(?:had|would)\b`)
 
 // fact builds one ledger fact anchored to sentence sentIdx; start and end
 // are chapter-absolute byte offsets.

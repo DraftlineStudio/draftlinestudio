@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02810] - 2026-11-27
+
+### Fixed
+- Dialogue remembered inside narration, like a line someone had said months earlier, keeps its speaker for Read Aloud but no longer places them in the scene or affects whose turn it is to speak.
+
 ## [1.1.02809] - 2026-11-27
 
 ### Fixed

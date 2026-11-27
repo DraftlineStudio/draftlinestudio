@@ -242,7 +242,8 @@ func sceneParticipant(fact types.Fact) bool {
 	case "presence.mention":
 		return fact.Qualifier == "speaker"
 	case "speech.line":
-		return true
+		// Remembered dialogue keeps its speaker but places nobody here.
+		return fact.Object != "recalled"
 	}
 	return false
 }
@@ -295,6 +296,9 @@ func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
 	var result []types.ContinuitySignal
 	for _, fact := range ctx.facts {
 		if fact.Type != "speech.unattributed" && !(fact.Type == "speech.line" && fact.Qualifier == "alternation") {
+			continue
+		}
+		if fact.Object == "recalled" {
 			continue
 		}
 		candidates := nearby(fact)

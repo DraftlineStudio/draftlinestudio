@@ -277,6 +277,13 @@ const SELF_GESTURE_NOUNS = new Set([
 // sentence — a reflexive, or his/her followed by a self-gesture noun —
 // stopping at any other capitalized word so a bystander's pronoun never
 // counts.
+// Remembered dialogue ("Ruiz had said", a beat opening "Ruiz had just
+// shrugged") keeps its speaker for playback but stays out of the live
+// conversation's turn-taking state. Kept in sync with the Go cascade.
+const PAST_TAG_RE = /\b(?:had|would)\s+(?:just\s+)?(?:said|says|asked|told|replied|answered|whispered|muttered|shouted|called|added|warned|promised)\b/i
+
+const ANCHOR_PLUPERFECT_RE = /^\W*\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?\s+(?:had|would)\b/u
+
 function inSentencePronoun(text: string, after: number): Pronoun | null {
   const clean = (field: string) => {
     let word = field.replace(/^[.,;:!?"'’”—–()]+|[.,;:!?"'’”—–()]+$/g, '')
@@ -346,8 +353,13 @@ export function attributeSpeakers(
   let lastNamedInNarration: { key: SpeakerKey; block: number | undefined } | null = null
   let sceneSpeakers = new Set<SpeakerKey>()
 
+  let prevMemory = false
+  let prevMemoryBlock: number | undefined
+
   const resetScene = () => {
     lastSpeaker = null
+    prevMemory = false
+    prevMemoryBlock = undefined
     prevParaSpeaker = null
     paraCharSpeaker = null
     recentSpeakers = []
@@ -671,8 +683,23 @@ export function attributeSpeakers(
 
     out.push({ from: sentence.from, speaker, kind: scan.kind, confidence, quotedRanges: scan.quotedRanges })
 
+    let memory = PAST_TAG_RE.test(scan.unquoted)
+    if (!memory && confidence === 'pretag' && i > 0 && scans[i - 1].kind === 'narration'
+      && ANCHOR_PLUPERFECT_RE.test(sentences[i - 1].text)) {
+      memory = true
+    }
+    if (!memory && prevMemory && sentence.block !== undefined && sentence.block === prevMemoryBlock) {
+      memory = true
+    }
+    if (!memory && confidence === 'continuation' && prevMemory
+      && sentence.block !== undefined && prevMemoryBlock !== undefined && sentence.block - prevMemoryBlock <= 1) {
+      memory = true
+    }
+    prevMemory = memory
+    prevMemoryBlock = sentence.block
+
     lastSpeaker = speaker
-    if (speaker !== 'unknown' && speaker !== 'narrator') {
+    if (speaker !== 'unknown' && speaker !== 'narrator' && !memory) {
       paraCharSpeaker = speaker
       sceneSpeakers.add(speaker)
       if (recentSpeakers[0] !== speaker) {

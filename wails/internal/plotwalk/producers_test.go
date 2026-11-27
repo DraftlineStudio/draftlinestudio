@@ -727,3 +727,25 @@ func TestFirstPersonPastAgeIsQualifiedAsPast(t *testing.T) {
 		t.Fatalf("expected one present and one past age claim, got present=%d past=%d", present, past)
 	}
 }
+
+func TestRecalledSpeechPlacesNobody(t *testing.T) {
+	text := "Mara remembered the alley. “Stay with me,” Keller had said. “Help is coming.” Keller had just shrugged. “I never doubted it.”"
+	facts := extract(t, text)
+	recalledLines := 0
+	for _, fact := range factsOfType(facts, "speech.line") {
+		if firstSubject(fact) == "Keller" {
+			if fact.Object != "recalled" {
+				t.Fatalf("remembered line not marked recalled: %+v", fact)
+			}
+			recalledLines++
+		}
+	}
+	if recalledLines < 2 {
+		t.Fatalf("expected Keller's remembered lines marked, got %d", recalledLines)
+	}
+	for _, fact := range factsOfType(facts, "presence.mention") {
+		if firstSubject(fact) == "Keller" && fact.Qualifier == "speaker" {
+			t.Fatalf("remembered speech credited presence: %+v", fact)
+		}
+	}
+}

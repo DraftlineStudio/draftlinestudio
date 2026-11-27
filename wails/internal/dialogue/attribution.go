@@ -110,6 +110,14 @@ func findNamedTag(unquoted string, matchers []matcher) string {
 	return ""
 }
 
+// pastTagRe and anchorPluperfectRe spot remembered dialogue ("Ruiz had
+// said", a beat opening "Ruiz had just shrugged"): such lines keep their
+// speaker for playback but stay out of the live conversation's turn-taking
+// state. Kept in sync with plotwalk's recalled rules and the TS twin.
+var pastTagRe = regexp.MustCompile(`(?i)\b(?:had|would)\s+(?:just\s+)?(?:said|says|asked|told|replied|answered|whispered|muttered|shouted|called|added|warned|promised)\b`)
+
+var anchorPluperfectRe = regexp.MustCompile(`^\W*\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?\s+(?:had|would)\b`)
+
 func findPronounTag(unquoted string) pronounIdx {
 	if match := pronounTagRe.FindStringSubmatch(unquoted); match != nil &&
 		tagVerbs[strings.ToLower(match[2])] {
@@ -203,8 +211,13 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 	lastNamedBlock := -1
 	sceneSpeakers := map[string]bool{}
 
+	prevMemory := false
+	prevMemoryBlock := -1
+
 	resetScene := func() {
 		lastSpeaker = ""
+		prevMemory = false
+		prevMemoryBlock = -1
 		prevParaSpeaker = ""
 		paraCharSpeaker = ""
 		recentSpeakers = nil
@@ -592,8 +605,23 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 
 		out = append(out, attributedSentence{speaker: speaker, kind: scan.kind, confidence: confidence})
 
+		memory := pastTagRe.MatchString(scan.unquoted)
+		if !memory && confidence == "pretag" && i > 0 && scans[i-1].kind == "narration" && anchorPluperfectRe.MatchString(sentences[i-1].text) {
+			memory = true
+		}
+		if !memory && prevMemory && sent.block == prevMemoryBlock {
+			memory = true
+		}
+		if !memory && confidence == "continuation" && prevMemory && sent.block-prevMemoryBlock <= 1 {
+			memory = true
+		}
+		if scan.kind != "narration" {
+			prevMemory = memory
+			prevMemoryBlock = sent.block
+		}
+
 		lastSpeaker = speaker
-		if speaker != speakerUnknown && speaker != speakerNarrator {
+		if speaker != speakerUnknown && speaker != speakerNarrator && !memory {
 			paraCharSpeaker = speaker
 			sceneSpeakers[speaker] = true
 			if len(recentSpeakers) == 0 || recentSpeakers[0] != speaker {
