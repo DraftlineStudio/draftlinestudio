@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02816] - 2026-11-28
+
+### Fixed
+- A guessed speaker can no longer count as present in the scene, so one uncertain line does not turn its neighbors into ambiguous speaker questions.
+
 ## [1.1.02815] - 2026-11-27
 
 ### Fixed

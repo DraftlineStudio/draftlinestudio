@@ -245,10 +245,14 @@ func sceneParticipant(fact types.Fact) bool {
 	case "presence.enter", "presence.exit":
 		return true
 	case "presence.mention":
-		return fact.Qualifier == "speaker"
+		// A speaker credit proves presence only when the attribution bound
+		// it; a continuation chain seeded by an alternation guess must not
+		// manufacture its own participant.
+		return fact.Qualifier == "speaker" && ledgerBindingTiers[strings.TrimPrefix(fact.Producer, "attribution:")]
 	case "speech.line":
-		// Remembered dialogue keeps its speaker but places nobody here.
-		return fact.Object != "recalled"
+		// Remembered dialogue keeps its speaker but places nobody here, and
+		// a guessed chain is not participation evidence either.
+		return fact.Object != "recalled" && (ledgerBindingTiers[fact.Qualifier] || fact.Qualifier == "author")
 	}
 	return false
 }

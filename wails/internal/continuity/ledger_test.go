@@ -28,6 +28,12 @@ func ledgerFact(id, factType string, chapter, start, end int, subjects []string,
 	return types.Fact{ID: id, Type: factType, ChapterIndex: chapter, ParagraphIndex: 0, StartOffset: start, EndOffset: end, SubjectNames: subjects, Object: object, Qualifier: qualifier, Confidence: .8}
 }
 
+func speakerMention(id string, chapter, start, end int, name string) types.Fact {
+	fact := ledgerFact(id, "presence.mention", chapter, start, end, []string{name}, "", "speaker")
+	fact.Producer = "attribution:tag"
+	return fact
+}
+
 func assertNoSignal(t *testing.T, report types.ContinuityReport, kind string) {
 	t.Helper()
 	for _, item := range report.Signals {
@@ -56,7 +62,7 @@ func TestAmbiguousDialogueFlagsThreePresentCandidates(t *testing.T) {
 	altStart, altEnd := at("“Fine.”")
 	book.Analysis.Plotwalk.Facts = []types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, maraStart, maraEnd, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, quillStart, quillEnd, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, quillStart, quillEnd, "Quill"),
 		ledgerFact("f-keller", "presence.enter", 0, kellerStart, kellerEnd, []string{"Keller"}, "", ""),
 		ledgerFact("f-line", "speech.unattributed", 0, lineStart, lineEnd, nil, "", "none"),
 		ledgerFact("f-alt", "speech.line", 0, altStart, altEnd, []string{"Mara"}, "", "alternation"),
@@ -98,7 +104,7 @@ func TestAmbiguousDialogueStaysSilentWithTwoPresent(t *testing.T) {
 func TestAmbiguousDialogueBucketsPresenceByScene(t *testing.T) {
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-keller", "presence.enter", 0, 20, 26, []string{"Keller"}, "", ""),
 		ledgerFact("f-break", "scene.break", 0, 40, 45, nil, "", ""),
 		ledgerFact("f-line", "speech.unattributed", 0, 50, 60, nil, "", "none"),
@@ -138,7 +144,7 @@ func TestAgeConflictStaysSilentAcrossBackwardTimeCue(t *testing.T) {
 func TestSpeaksWhileAbsentObservation(t *testing.T) {
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-line", "speech.line", 0, 30, 40, []string{"Keller"}, "", "tag"),
 	})
 	item := assertSignal(t, Build(book), "speaks-while-absent")
@@ -402,7 +408,7 @@ func TestLedgerFamiliesSkipStaleChapters(t *testing.T) {
 	lineStart, lineEnd := at("“Enough of this.”")
 	book.Analysis.Plotwalk.Facts = []types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, maraStart, maraEnd, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, quillStart, quillEnd, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, quillStart, quillEnd, "Quill"),
 		ledgerFact("f-keller", "presence.enter", 0, kellerStart, kellerEnd, []string{"Keller"}, "", ""),
 		ledgerFact("f-line", "speech.unattributed", 0, lineStart, lineEnd, nil, "", "none"),
 	}
@@ -427,7 +433,7 @@ func TestAmbiguousDialogueIgnoresDiscussedCharacters(t *testing.T) {
 	// Two people talk; a third is only mentioned in narration recollection.
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-keller", "presence.mention", 0, 20, 26, []string{"Keller"}, "", "named"),
 		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
 	})
@@ -439,7 +445,7 @@ func TestAmbiguousDialogueRequiresNearbyParticipants(t *testing.T) {
 	// not make a two-hander conversation ambiguous.
 	facts := []types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
 		ledgerFact("f-keller", "speech.line", 0, 900, 910, []string{"Keller"}, "", "tag"),
 	}
@@ -449,10 +455,22 @@ func TestAmbiguousDialogueRequiresNearbyParticipants(t *testing.T) {
 
 	near := []types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
-		ledgerFact("f-quill", "presence.mention", 0, 10, 15, []string{"Quill"}, "", "speaker"),
+		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
 		ledgerFact("f-keller", "speech.line", 0, 60, 70, []string{"Keller"}, "", "tag"),
 	}
 	near[3].ParagraphIndex = 3
 	assertSignal(t, Build(ledgerBook(near)), "ambiguous-dialogue")
+}
+
+func TestGuessedSpeechManufacturesNoParticipant(t *testing.T) {
+	// A continuation chain seeded by an alternation guess must not become
+	// the third participant that flags its neighbors.
+	book := ledgerBook([]types.Fact{
+		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
+		speakerMention("f-quill", 0, 10, 15, "Quill"),
+		ledgerFact("f-ghost", "speech.line", 0, 20, 26, []string{"Keller"}, "", "continuation"),
+		ledgerFact("f-line", "speech.unattributed", 0, 30, 40, nil, "", "none"),
+	})
+	assertNoSignal(t, Build(book), "ambiguous-dialogue")
 }
