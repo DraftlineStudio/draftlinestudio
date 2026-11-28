@@ -17,8 +17,9 @@ import (
 // leadingAddressRe captures a vocative that opens a quote ("Mara, come here").
 var leadingAddressRe = regexp.MustCompile(`[\x{201C}"']\s*([\p{Lu}][\w'’]*(?:\s+[\p{Lu}][\w'’]*)?)\s*,`)
 
-// trailingAddressRe captures a vocative that closes a quote ("come here, Mara.").
-var trailingAddressRe = regexp.MustCompile(`,\s*([\p{Lu}][\w'’]*(?:\s+[\p{Lu}][\w'’]*)?)\s*[.!?…]*\s*[\x{201D}"']`)
+// trailingAddressRe captures a vocative that closes a quote — "come here,
+// Mara." and equally "come here, Mara," when the quote feeds a tag.
+var trailingAddressRe = regexp.MustCompile(`,\s*([\p{Lu}][\w'’]*(?:\s+[\p{Lu}][\w'’]*)?)\s*[,.!?…]*\s*[\x{201D}"']`)
 
 // exitBeatRe matches a narration beat that takes its subject out of the
 // conversation ("Mara walked out.", "Quill left the room.").

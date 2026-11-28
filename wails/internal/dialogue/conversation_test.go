@@ -226,3 +226,26 @@ func TestStructuralInvertedCommaTag(t *testing.T) {
 		}
 	}
 }
+
+func TestVocativeIntoTagAnchorsTheWholeVolley(t *testing.T) {
+	text := "“Go sit on the long bench, Quill,” Mara said.\n\n" +
+		"“What is wrong with the stool?”\n\n" +
+		"“It wobbles.”\n\n" +
+		"“Everything here wobbles.”\n\n" +
+		"“Not the bench.”"
+	roster := []RosterEntry{{Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}}
+	want := []string{"mara", "quill", "mara", "quill", "mara"}
+	i := 0
+	for _, r := range AttributeChapter(text, roster) {
+		if r.Kind == "narration" {
+			continue
+		}
+		if i >= len(want) || r.Speaker != want[i] {
+			t.Fatalf("line %d bound to %q at %q, want %q", i, r.Speaker, r.Tier, want[i])
+		}
+		i++
+	}
+	if i != len(want) {
+		t.Fatalf("saw %d dialogue sentences, want %d", i, len(want))
+	}
+}

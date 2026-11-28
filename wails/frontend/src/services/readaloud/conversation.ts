@@ -24,7 +24,7 @@ const SELF_INTRO = /[“"']\s*(?:This is|It[’']s|It is)\s+([^."”,!?]{2,50})/
 
 // A vocative that opens a quote ("Mara, come here") or closes one.
 const LEADING_ADDRESS = /[“"']\s*(\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?)\s*,/gu
-const TRAILING_ADDRESS = /,\s*(\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?)\s*[.!?…]*\s*[”"']/gu
+const TRAILING_ADDRESS = /,\s*(\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?)\s*[,.!?…]*\s*[”"']/gu
 
 // A narration beat that takes its subject out of the conversation.
 const EXIT_BEAT = /\b(?:walked out|walked away|left the room|left the house|stepped out|stepped outside|was gone|were gone|drove off|drove away|hung up|walked off)\b/i

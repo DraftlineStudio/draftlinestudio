@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02827] - 2026-11-28
+
+### Fixed
+- Calling someone by name right before the closing quote now establishes who is being spoken to, so the replies that follow attribute through the whole exchange.
+
 ## [1.1.02826] - 2026-11-28
 
 ### Fixed
