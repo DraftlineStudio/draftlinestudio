@@ -316,6 +316,44 @@ function evidenceEmpty(evidence: GenderEvidence | undefined): boolean {
 }
 
 // Finds "<Name> said" / "said <Name>" in unquoted text; returns the speaker.
+// Structural tag recognition (sync with Go structuralTagSpeaker): a quote
+// closing on a comma followed by a leading name and a predicate is a tag
+// whatever the verb, and a possessive voice subject is an utterance by
+// grammar — a voice can only speak.
+const COMMA_CLOSE = /,\s*[”"']$/
+const PREDICATE_AFTER = /^\s+\p{Ll}/u
+const VOICE_SUBJECT = /^[’']s\s+voice\b/
+const PRONOUN_PREDICATE = /^(he|she|they)\s+\p{Ll}/u
+
+function structuralTagSpeaker(
+  text: string,
+  quotedRanges: Array<[number, number]>,
+  matchers: Matcher[],
+): SpeakerKey | null {
+  for (const [start, end] of quotedRanges) {
+    if (start < 0 || end > text.length || end <= start) continue
+    const quoted = text.slice(start, end)
+    const after = text.slice(end).replace(/^[ \t]+/, '')
+    const hits = findRosterHits(after, matchers)
+    if (hits.length === 0 || hits[0].index !== 0) continue
+    const rest = after.slice(hits[0].length)
+    if (VOICE_SUBJECT.test(rest)) return hits[0].key
+    if (COMMA_CLOSE.test(quoted) && PREDICATE_AFTER.test(rest)) return hits[0].key
+  }
+  return null
+}
+
+function structuralPronounTag(text: string, quotedRanges: Array<[number, number]>): Pronoun | null {
+  for (const [start, end] of quotedRanges) {
+    if (start < 0 || end > text.length || end <= start) continue
+    if (!COMMA_CLOSE.test(text.slice(start, end))) continue
+    const after = text.slice(end).replace(/^[ \t]+/, '')
+    const m = PRONOUN_PREDICATE.exec(after)
+    if (m) return m[1] as Pronoun
+  }
+  return null
+}
+
 function findNamedTag(unquoted: string, matchers: Matcher[]): SpeakerKey | null {
   const hits = findRosterHits(unquoted, matchers)
   for (const hit of hits) {
@@ -454,6 +492,12 @@ export function attributeSpeakers(
     if (previous === null && next === null) continue
 
     let speaker = findNamedTag(sentences[i].text, matchers)
+    if (!speaker) {
+      const hits = findRosterHits(sentences[i].text, matchers)
+      if (hits.length > 0 && hits[0].index === 0 && VOICE_SUBJECT.test(sentences[i].text.slice(hits[0].length))) {
+        speaker = hits[0].key
+      }
+    }
     const pronoun = speaker ? null : findPronounTag(sentences[i].text)
     if (!speaker && pronoun) speaker = resolveStandalonePronoun(i, pronoun)
     if (!speaker) continue
@@ -497,7 +541,7 @@ export function attributeSpeakers(
     // Dialogue or mixed — rules in order, first hit wins.
     let speaker: SpeakerKey | null = null
     let confidence: Confidence = 'none'
-    const pronoun = findPronounTag(scan.unquoted)
+    const pronoun = findPronounTag(scan.unquoted) ?? structuralPronounTag(sentence.text, scan.quotedRanges)
 
     // 0. A standalone narration tag immediately beside this quote is more
     // explicit than all continuity and alternation guesses below.
@@ -509,11 +553,18 @@ export function attributeSpeakers(
       }
     }
 
-    // 1a/1b. Same-sentence named tag.
+    // 1a/1b. Same-sentence named tag — by verb, then by syntax alone.
     const named = speaker ? null : findNamedTag(scan.unquoted, matchers)
     if (!speaker && named) {
       speaker = named
       confidence = 'tag'
+    }
+    if (!speaker) {
+      const structural = structuralTagSpeaker(sentence.text, scan.quotedRanges, matchers)
+      if (structural) {
+        speaker = structural
+        confidence = 'tag'
+      }
     }
 
     // 1c. Same-sentence pronoun tag ("he said"): resolve against POSITIVE

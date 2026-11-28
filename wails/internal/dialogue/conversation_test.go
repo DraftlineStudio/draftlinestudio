@@ -177,3 +177,43 @@ func TestAddresseeSurvivesSameSpeakerRun(t *testing.T) {
 		t.Fatalf("reply after a same-speaker run bound to %q at %q, want quill", last.Speaker, last.Tier)
 	}
 }
+
+func TestStructuralTagsNeedNoVerbList(t *testing.T) {
+	roster := []RosterEntry{{Key: "varga", Name: "Varga"}, {Key: "mara", Name: "Mara"}}
+	bindingCases := []string{
+		"“Come on, you coward,” Varga ventured. “Show yourself.”",
+		"“Enough of this nonsense already,” Varga groused.",
+		"“Down, get down!” Varga's voice crackled on the radio. “Request backup.”",
+	}
+	for _, text := range bindingCases {
+		for _, r := range AttributeChapter(text, roster) {
+			if r.Kind == "narration" {
+				continue
+			}
+			if r.Speaker != "varga" {
+				t.Fatalf("%.40q: bound to %q at %q, want varga", r.Text, r.Speaker, r.Tier)
+			}
+		}
+	}
+	// A reaction beat after a closed exclamation names the listener, not the
+	// speaker — syntax alone must not claim it.
+	results := AttributeChapter("“Get out of my house!” Mara flinched.", roster)
+	for _, r := range results {
+		if r.Kind != "narration" && r.Speaker == "mara" {
+			t.Fatalf("reaction beat stole the quote: %+v", r)
+		}
+	}
+}
+
+func TestStructuralPronounCommaTag(t *testing.T) {
+	text := "Mara set down the lamp.\n\n“It flickers when it rains,” she ventured."
+	roster := []RosterEntry{{Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}}
+	for _, r := range AttributeChapter(text, roster) {
+		if r.Kind == "narration" {
+			continue
+		}
+		if r.Speaker != "mara" {
+			t.Fatalf("pronoun comma tag bound to %q at %q, want mara", r.Speaker, r.Tier)
+		}
+	}
+}

@@ -427,3 +427,21 @@ describe('conversation resolver', () => {
     expect(reply.confidence).toBe('inferred')
   })
 })
+
+describe('structural tags', () => {
+  it('binds a comma-form tag whatever the verb', () => {
+    const input = paragraphs('“Come on, you coward,” Marcus ventured. “Show yourself.”')
+    const result = attributeSpeakers(input, ROSTER)
+    for (const s of result.sentences) {
+      if (s.kind !== 'narration') expect(s.speaker).toBe(MARCUS)
+    }
+  })
+
+  it('binds a possessive voice subject', () => {
+    const input = paragraphs('“Down, get down!” Marcus’s voice crackled on the radio. “Request backup.”')
+    const result = attributeSpeakers(input, ROSTER)
+    for (const s of result.sentences) {
+      if (s.kind !== 'narration') expect(s.speaker).toBe(MARCUS)
+    }
+  })
+})

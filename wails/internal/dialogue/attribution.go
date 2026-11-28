@@ -96,6 +96,66 @@ func (e *genderEvidence) empty() bool {
 }
 
 // Finds "<Name> said" / "said <Name>" in unquoted text; returns the speaker.
+// structuralTagSpeaker recognizes dialogue tags by SYNTAX instead of verb
+// vocabulary. A quote that closes on a comma followed by a leading name and
+// a predicate is a tag whatever the verb ("…," Varga ventured.), and a
+// possessive voice subject is an utterance by grammar ("…!" Varga's voice
+// crackled.) — a voice can only speak.
+func structuralTagSpeaker(text string, sentStart int, quotedRanges [][2]int, matchers []matcher) string {
+	for _, r := range quotedRanges {
+		start, end := r[0]-sentStart, r[1]-sentStart
+		if start < 0 || end > len(text) || end <= start {
+			continue
+		}
+		quoted := text[start:end]
+		after := strings.TrimLeft(text[end:], " \t")
+		hits := findRosterHits(after, matchers)
+		if len(hits) == 0 || hits[0].index != 0 {
+			continue
+		}
+		key := hits[0].key
+		rest := after[hits[0].length:]
+		if voiceSubjectRe.MatchString(rest) {
+			return key
+		}
+		if commaCloseRe.MatchString(quoted) && predicateAfterRe.MatchString(rest) {
+			return key
+		}
+	}
+	return ""
+}
+
+var (
+	// The quote's own text ends on a comma before its closing mark.
+	commaCloseRe = regexp.MustCompile(`,\s*[\x{201D}"']$`)
+	// A lowercase predicate follows the name — "Varga ventured", never
+	// "Varga." ending the paragraph or "Varga Quill" starting a list.
+	predicateAfterRe = regexp.MustCompile(`^\s+\p{Ll}`)
+	// The name owns the voice doing the uttering.
+	voiceSubjectRe = regexp.MustCompile(`^[\x{2019}']s\s+voice\b`)
+)
+
+// structuralPronounTag recognizes a comma-form pronoun tag by syntax alone
+// ("…," he ventured.).
+func structuralPronounTag(text string, sentStart int, quotedRanges [][2]int) pronounIdx {
+	for _, r := range quotedRanges {
+		start, end := r[0]-sentStart, r[1]-sentStart
+		if start < 0 || end > len(text) || end <= start {
+			continue
+		}
+		if !commaCloseRe.MatchString(text[start:end]) {
+			continue
+		}
+		after := strings.TrimLeft(text[end:], " \t")
+		if m := pronounPredicateRe.FindStringSubmatch(after); m != nil {
+			return pronounOf(m[1])
+		}
+	}
+	return pronounNone
+}
+
+var pronounPredicateRe = regexp.MustCompile(`^(he|she|they)\s+\p{Ll}`)
+
 func findNamedTag(unquoted string, matchers []matcher) string {
 	for _, hit := range findRosterHits(unquoted, matchers) {
 		if after := tagAfterRe.FindStringSubmatch(unquoted[hit.index+hit.length:]); after != nil &&
@@ -361,6 +421,12 @@ func cascadeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributedSe
 		}
 
 		speaker := findNamedTag(sentences[i].text, matchers)
+		if speaker == "" {
+			if hits := findRosterHits(sentences[i].text, matchers); len(hits) > 0 && hits[0].index == 0 &&
+				voiceSubjectRe.MatchString(sentences[i].text[hits[0].length:]) {
+				speaker = hits[0].key
+			}
+		}
 		p := pronounNone
 		if speaker == "" {
 			if p = findPronounTag(sentences[i].text); p != pronounNone {
@@ -416,6 +482,9 @@ func cascadeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributedSe
 		speaker := ""
 		confidence := "none"
 		p := findPronounTag(scan.unquoted)
+		if p == pronounNone {
+			p = structuralPronounTag(sent.text, sent.start, scan.quotedRanges)
+		}
 
 		// 0. A standalone narration tag immediately beside this quote is more
 		// explicit than all continuity and alternation guesses below.
@@ -426,9 +495,15 @@ func cascadeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributedSe
 			}
 		}
 
-		// 1a/1b. Same-sentence named tag.
+		// 1a/1b. Same-sentence named tag — by verb, then by syntax alone.
 		if speaker == "" {
 			if named := findNamedTag(scan.unquoted, matchers); named != "" {
+				speaker = named
+				confidence = "tag"
+			}
+		}
+		if speaker == "" {
+			if named := structuralTagSpeaker(sent.text, sent.start, scan.quotedRanges, matchers); named != "" {
 				speaker = named
 				confidence = "tag"
 			}

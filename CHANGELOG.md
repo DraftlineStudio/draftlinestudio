@@ -2,6 +2,12 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02826] - 2026-11-28
+
+### Fixed
+- Dialogue tags are now recognized by sentence structure instead of a list of speech verbs, so tags like challenged, ventured, or groused attribute correctly.
+- A quote followed by someone’s voice doing the talking now attributes to that speaker.
+
 ## [1.1.02825] - 2026-11-28
 
 ### Fixed
