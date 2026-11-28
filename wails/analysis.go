@@ -63,6 +63,10 @@ func (a *App) AnalyzeBook(bookData types.BookData) types.FullAnalysisResult {
 		Current: chapterCount, Total: chapterCount, Percent: 84,
 	})
 	bookData.Analysis.Dialogue = dialogue.Analyze(&bookData, indexing.AllChapters(&bookData), indexing.ShouldAnalyzeChapter)
+	a.emitAnalysisProgress(types.StoryAnalysisProgress{
+		Phase: "story", Message: "Measuring story pacing",
+		Current: chapterCount, Total: chapterCount, Percent: 89,
+	})
 	// Story metrics run after dialogue so pacing reads the attributed
 	// dialogue counts instead of re-scanning quotes.
 	bookData.Analysis.Story = indexing.AnalyzeStory(&bookData, a.emitAnalysisProgress)

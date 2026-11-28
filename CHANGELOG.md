@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02823] - 2026-11-28
+
+### Fixed
+- Story analysis no longer stalls partway when the cast holds overlapping name entries.
+
 ## [1.1.02822] - 2026-11-28
 
 ### Changed

@@ -146,3 +146,20 @@ func TestConversationResolverAcceptance(t *testing.T) {
 		})
 	}
 }
+
+func TestLeadingSubjectsSurvivesOverlappingRosterEntries(t *testing.T) {
+	// A split cast can hold "Gerald Varga" and bare "Varga" as separate
+	// entries whose hits overlap; the subject walk must not slice backwards.
+	roster := []RosterEntry{
+		{Key: "gerald varga", Name: "Gerald Varga", Aliases: []string{"Gerald Varga"}},
+		{Key: "varga", Name: "Varga", Aliases: []string{"Varga"}},
+		{Key: "mara", Name: "Mara"},
+	}
+	text := "Gerald Varga stepped into the workshop with Mara close behind.\n\n" +
+		"“Mind the wet clay,” Mara said.\n\n" +
+		"“Which bench?”"
+	results := AttributeChapter(text, roster)
+	if len(results) == 0 {
+		t.Fatal("no results")
+	}
+}

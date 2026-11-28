@@ -73,11 +73,18 @@ function addressedKeys(text: string, matchers: Matcher[]): Set<SpeakerKey> {
 function leadingSubjects(text: string, matchers: Matcher[]): SpeakerKey[] {
   const hits = [...findRosterHits(text, matchers)].sort((a, b) => a.index - b.index)
   const keys: SpeakerKey[] = []
+  const seen = new Set<SpeakerKey>()
   let end = 0
   for (const h of hits) {
+    // Overlapping aliases of split roster entries can start inside an
+    // already-consumed hit; they are the same prose, not a new subject.
+    if (h.index < end && h.index !== 0) continue
     if (h.index === 0 || (keys.length > 0 && SUBJECT_GAP.test(text.slice(end, h.index)))) {
-      keys.push(h.key)
-      end = h.index + h.length
+      if (!seen.has(h.key)) {
+        keys.push(h.key)
+        seen.add(h.key)
+      }
+      if (h.index + h.length > end) end = h.index + h.length
       continue
     }
     break

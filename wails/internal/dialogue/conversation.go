@@ -326,11 +326,22 @@ func leadingSubjects(text string, matchers []matcher) []string {
 	hits := findRosterHits(text, matchers)
 	sort.Slice(hits, func(a, b int) bool { return hits[a].index < hits[b].index })
 	var keys []string
+	seen := map[string]bool{}
 	end := 0
 	for _, h := range hits {
+		// Overlapping aliases of split roster entries can start inside an
+		// already-consumed hit; they are the same prose, not a new subject.
+		if h.index < end && h.index != 0 {
+			continue
+		}
 		if h.index == 0 || (len(keys) > 0 && subjectGapRe.MatchString(text[end:h.index])) {
-			keys = append(keys, h.key)
-			end = h.index + h.length
+			if !seen[h.key] {
+				keys = append(keys, h.key)
+				seen[h.key] = true
+			}
+			if h.index+h.length > end {
+				end = h.index + h.length
+			}
 			continue
 		}
 		break
