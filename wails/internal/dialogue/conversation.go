@@ -142,8 +142,10 @@ func resolveConversation(out []attributedSentence, sentences []sentence, scans [
 			if out[i].kind != "narration" || sceneSeparatorRe.MatchString(sentences[i].text) {
 				continue
 			}
-			for _, key := range leadingSubjects(sentences[i].text, matchers) {
-				if exitBeatRe.MatchString(sentences[i].text) {
+			text := sentences[i].text
+			exiting := exitBeatRe.MatchString(text)
+			for _, key := range liveNarrationKeys(text, matchers) {
+				if exiting {
 					delete(present, key)
 					delete(participants, key)
 				} else {
@@ -193,20 +195,27 @@ func resolveConversation(out []attributedSentence, sentences []sentence, scans [
 		}
 
 		if turn.speaker != "" {
-			// Explicitly resolved: update conversation state.
+			// Explicitly resolved: update conversation state. A speaker who
+			// keeps talking keeps talking to the same person — the standing
+			// addressee survives same-speaker continuation.
 			participants[turn.speaker] = true
 			present[turn.speaker] = true
-			lastAddressee = ""
+			newAddressee := ""
 			for key := range turn.address {
 				if key != turn.speaker {
-					lastAddressee = key
+					newAddressee = key
 					participants[key] = true
 					present[key] = true
 					break
 				}
 			}
-			if lastAddressee == "" && lastResolved != nil && lastResolved.speaker != turn.speaker {
-				lastAddressee = lastResolved.speaker
+			if newAddressee == "" && lastResolved != nil && lastResolved.speaker != turn.speaker {
+				newAddressee = lastResolved.speaker
+			}
+			if newAddressee != "" {
+				lastAddressee = newAddressee
+			} else if lastResolved == nil || lastResolved.speaker != turn.speaker || lastAddressee == turn.speaker {
+				lastAddressee = ""
 			}
 			lastResolved = turn
 			prevTurnResolved = true
@@ -345,6 +354,40 @@ func leadingSubjects(text string, matchers []matcher) []string {
 			continue
 		}
 		break
+	}
+	return keys
+}
+
+// discussionMarkerRe marks a mention as someone talked ABOUT, not someone in
+// the room ("they had been talking about Josie").
+var discussionMarkerRe = regexp.MustCompile(`(?i)(?:\babout|\bof|\bregarding|\bconcerning)\s+$`)
+
+// rememberedAfterRe catches a mention whose clause continues in remembered
+// or conditional time ("Marsh had walked in", "Pike would return").
+var rememberedAfterRe = regexp.MustCompile(`^\s+(?:\w+\s+)?(?:had|would)\b`)
+
+// liveNarrationKeys returns the roster keys a narration sentence places in
+// the live scene: acting subjects and interaction objects, but never people
+// merely discussed, possessives, or subjects in remembered time.
+func liveNarrationKeys(text string, matchers []matcher) []string {
+	var keys []string
+	seen := map[string]bool{}
+	for _, h := range findRosterHits(text, matchers) {
+		if seen[h.key] {
+			continue
+		}
+		after := text[h.index+h.length:]
+		if strings.HasPrefix(after, "'s") || strings.HasPrefix(after, "\u2019s") {
+			continue
+		}
+		if rememberedAfterRe.MatchString(after) {
+			continue
+		}
+		if discussionMarkerRe.MatchString(text[:h.index]) {
+			continue
+		}
+		seen[h.key] = true
+		keys = append(keys, h.key)
 	}
 	return keys
 }

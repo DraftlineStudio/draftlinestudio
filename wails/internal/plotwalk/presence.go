@@ -1,6 +1,7 @@
 package plotwalk
 
 import (
+	"regexp"
 	"strings"
 
 	"draftline/internal/dialogue"
@@ -193,17 +194,17 @@ func NarrationPresenceTimeline(sents []dialogue.SentenceResult, roster []dialogu
 				lastActive[mention.Key] = sent.Block
 			case presenceExit:
 				delete(lastActive, mention.Key)
-			case presenceMentionNamed, presenceMentionPossessive:
-				// A name merely discussed in narration is not in the scene;
-				// only the sentence's acting subject joins the timeline.
-				if actors[mention.Key] {
-					lastActive[mention.Key] = sent.Block
+			case presenceMentionNamed, presenceNone:
+				// Acting subjects and interaction objects are in the scene;
+				// someone merely discussed ("talking about Josie") and a
+				// subject in remembered time ("Marsh had walked in") are not.
+				if pluperfectAfterMention(sent.Text, mention.End) {
+					break
 				}
-			case presenceNone:
-				// A repeat mention of someone already live keeps them live.
-				if actors[mention.Key] {
-					lastActive[mention.Key] = sent.Block
+				if !actors[mention.Key] && discussedMentionRe.MatchString(sent.Text[:mention.Start]) {
+					break
 				}
+				lastActive[mention.Key] = sent.Block
 			}
 		}
 		if timelineBindingTiers[sent.Tier] && sent.Speaker != "" && sent.Speaker != "unknown" && sent.Speaker != "narrator" {
@@ -216,3 +217,6 @@ func NarrationPresenceTimeline(sents []dialogue.SentenceResult, roster []dialogu
 
 // timelineBindingTiers mirrors the ledger's binding set for speaker credit.
 var timelineBindingTiers = map[string]bool{"tag": true, "adjacent-tag": true, "pretag": true, "inferred": true}
+
+// discussedMentionRe marks a mention as someone talked about, not present.
+var discussedMentionRe = regexp.MustCompile(`(?i)(?:\babout|\bof|\bregarding|\bconcerning)\s+$`)

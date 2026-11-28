@@ -197,19 +197,26 @@ export function applyConversation(
     }
 
     if (turn.speaker) {
+      // A speaker who keeps talking keeps talking to the same person — the
+      // standing addressee survives same-speaker continuation.
       participants.add(turn.speaker)
       present.add(turn.speaker)
-      lastAddressee = ''
+      let newAddressee: SpeakerKey | '' = ''
       for (const key of turn.address) {
         if (key !== turn.speaker) {
-          lastAddressee = key
+          newAddressee = key
           participants.add(key)
           present.add(key)
           break
         }
       }
-      if (!lastAddressee && lastResolved && lastResolved.speaker !== turn.speaker) {
-        lastAddressee = lastResolved.speaker
+      if (!newAddressee && lastResolved && lastResolved.speaker !== turn.speaker) {
+        newAddressee = lastResolved.speaker
+      }
+      if (newAddressee) {
+        lastAddressee = newAddressee
+      } else if (!lastResolved || lastResolved.speaker !== turn.speaker || lastAddressee === turn.speaker) {
+        lastAddressee = ''
       }
       lastResolved = turn
       prevTurnResolved = true

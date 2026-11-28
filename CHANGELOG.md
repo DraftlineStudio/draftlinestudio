@@ -2,6 +2,12 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02825] - 2026-11-28
+
+### Fixed
+- A speaker who keeps talking keeps their listener, so the reply after a longer run attributes to the person being spoken to.
+- People who are interacted with count as present while people merely discussed or remembered do not, cutting false ambiguous speaker reviews.
+
 ## [1.1.02824] - 2026-11-28
 
 ### Fixed

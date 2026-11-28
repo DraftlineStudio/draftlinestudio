@@ -163,3 +163,17 @@ func TestLeadingSubjectsSurvivesOverlappingRosterEntries(t *testing.T) {
 		t.Fatal("no results")
 	}
 }
+
+func TestAddresseeSurvivesSameSpeakerRun(t *testing.T) {
+	text := "Mara faced Quill across the table.\n\n" +
+		"“You falsified the ledger,” Mara said.\n\n" +
+		"“I checked every page myself.”\n\n" +
+		"“Every page.” Mara leaned closer. “And the missing receipts?”\n\n" +
+		"“I never saw any receipts.”"
+	roster := []RosterEntry{{Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}}
+	results := AttributeChapter(text, roster)
+	last := results[len(results)-1]
+	if last.Speaker != "quill" {
+		t.Fatalf("reply after a same-speaker run bound to %q at %q, want quill", last.Speaker, last.Tier)
+	}
+}
