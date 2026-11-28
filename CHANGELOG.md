@@ -2,6 +2,11 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02824] - 2026-11-28
+
+### Fixed
+- Scene presence now fades for characters who stop acting, so chapters that weave scenes together without separators stop flooding the speaker review.
+
 ## [1.1.02823] - 2026-11-28
 
 ### Fixed

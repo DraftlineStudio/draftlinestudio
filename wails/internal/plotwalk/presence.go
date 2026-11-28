@@ -146,11 +146,18 @@ func sentenceCues(text string, isNarration bool) (enterCue, exitCue [2]int) {
 func NarrationPresenceTimeline(sents []dialogue.SentenceResult, roster []dialogue.RosterEntry) [][]string {
 	finder := dialogue.NewMentionFinder(roster)
 	timeline := make([][]string, len(sents))
-	seen := map[string]bool{}
-	snapshot := func() []string {
-		keys := make([]string, 0, len(seen))
-		for key := range seen {
-			keys = append(keys, key)
+	// lastActive decays presence: a chapter that interleaves scenes without
+	// separators must not keep everyone live forever. Someone who has not
+	// acted or spoken within presenceDecayBlocks paragraphs has left the
+	// live exchange even if no exit was written.
+	const presenceDecayBlocks = 12
+	lastActive := map[string]int{}
+	snapshot := func(block int) []string {
+		keys := make([]string, 0, len(lastActive))
+		for key, active := range lastActive {
+			if block-active <= presenceDecayBlocks {
+				keys = append(keys, key)
+			}
 		}
 		return keys
 	}
@@ -164,8 +171,8 @@ func NarrationPresenceTimeline(sents []dialogue.SentenceResult, roster []dialogu
 	}
 	for i, sent := range sents {
 		if dialogue.IsSceneSeparator(sent.Text) {
-			seen = map[string]bool{}
-			timeline[i] = snapshot()
+			lastActive = map[string]int{}
+			timeline[i] = snapshot(sent.Block)
 			continue
 		}
 		isNarration := sent.Kind == "narration"
@@ -180,23 +187,29 @@ func NarrationPresenceTimeline(sents []dialogue.SentenceResult, roster []dialogu
 			if quotedAt(sent, mention.Start, mention.End) {
 				continue
 			}
-			switch decidePresence(sent.Text, mention, enterCue, exitCue, seen[mention.Key]) {
+			_, seen := lastActive[mention.Key]
+			switch decidePresence(sent.Text, mention, enterCue, exitCue, seen) {
 			case presenceEnter:
-				seen[mention.Key] = true
+				lastActive[mention.Key] = sent.Block
 			case presenceExit:
-				delete(seen, mention.Key)
+				delete(lastActive, mention.Key)
 			case presenceMentionNamed, presenceMentionPossessive:
 				// A name merely discussed in narration is not in the scene;
 				// only the sentence's acting subject joins the timeline.
 				if actors[mention.Key] {
-					seen[mention.Key] = true
+					lastActive[mention.Key] = sent.Block
+				}
+			case presenceNone:
+				// A repeat mention of someone already live keeps them live.
+				if actors[mention.Key] {
+					lastActive[mention.Key] = sent.Block
 				}
 			}
 		}
 		if timelineBindingTiers[sent.Tier] && sent.Speaker != "" && sent.Speaker != "unknown" && sent.Speaker != "narrator" {
-			seen[sent.Speaker] = true
+			lastActive[sent.Speaker] = sent.Block
 		}
-		timeline[i] = snapshot()
+		timeline[i] = snapshot(sent.Block)
 	}
 	return timeline
 }
