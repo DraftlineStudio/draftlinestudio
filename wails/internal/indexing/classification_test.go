@@ -4,6 +4,7 @@ import (
 	"testing"
 
 	"draftline/internal/entityresolution"
+	"draftline/internal/plotwalk"
 	"draftline/internal/types"
 )
 
@@ -117,5 +118,38 @@ func TestClassifyResolvedEntitiesPlaceUsageOutvotesNameShape(t *testing.T) {
 	}
 	if entities[1].Kind != "person" {
 		t.Fatalf("acting character classified %q: %+v", entities[1].Kind, entities[1])
+	}
+}
+
+func TestIndexBookKeepsSpeakerIntroducedBySpokeTag(t *testing.T) {
+	book := &types.BookData{Body: []types.ChapterItem{{
+		ID: "ch1", Type: "chapter",
+		Content: "<p>“Did the ferry leave?” Brinlow spoke through the ticket window. “I can walk to the next pier.”</p>",
+	}}}
+	indexed := IndexBook(book)
+	if !indexed.Success {
+		t.Fatal(indexed.Error)
+	}
+	entities := indexed.Book.Analysis.EntityResolution.Entities
+	if len(entities) != 1 || entities[0].Canonical != "Brinlow" ||
+		entities[0].Kind != "person" || entities[0].DetectionStatus != "review" {
+		t.Fatalf("want one unconfirmed person, got %+v", entities)
+	}
+
+	ledger := plotwalk.Analyze(&indexed.Book, indexed.Book.Body, nil)
+	lines := 0
+	for _, fact := range ledger.Facts {
+		switch fact.Type {
+		case "speech.unattributed":
+			t.Fatalf("tagged quote was left unattributed: %+v", fact)
+		case "speech.line":
+			if len(fact.SubjectNames) != 1 || fact.SubjectNames[0] != "Brinlow" {
+				t.Fatalf("wrong speaker: %+v", fact)
+			}
+			lines++
+		}
+	}
+	if lines != 2 {
+		t.Fatalf("got %d attributed lines, want 2", lines)
 	}
 }

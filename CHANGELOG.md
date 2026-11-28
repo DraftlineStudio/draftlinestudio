@@ -2,6 +2,20 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02822] - 2026-11-28
+
+### Changed
+- Speaker attribution now follows the conversation like a reader, tracking who is present, who is talking with whom, and who was just addressed, so untagged replies resolve from the exchange itself.
+- The story analysis now builds scene presence first and attribution reads from it, so one model of who is on the page drives both.
+- Every inferred or ambiguous speaker reading now stores its rule and evidence with the analysis, and review cards show that reasoning.
+- Ambiguous speaker inspections now name the plausible respondents of the exchange instead of everyone nearby.
+
+### Fixed
+- Plot Inspections recognizes named dialogue tags for detected characters whose cards are still unconfirmed.
+
+### Removed
+- Nearest-name and blind alternation guessing in dialogue attribution.
+
 ## [1.1.02821] - 2026-11-28
 
 ### Fixed

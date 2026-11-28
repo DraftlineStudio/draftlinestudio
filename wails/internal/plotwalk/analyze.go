@@ -12,7 +12,7 @@ import (
 // ChapterHashes, so consumers of a persisted ledger can detect chapters whose
 // text, cast, places, or narrator have changed since the facts were built.
 func ChapterKeys(book *types.BookData, chapters []types.ChapterItem) map[int]string {
-	roster := dialogue.ConfirmedRoster(book)
+	roster := dialogue.InspectionRoster(book)
 	places := knownPlaces(book)
 	keys := map[int]string{}
 	for index, chapter := range chapters {
@@ -28,9 +28,9 @@ func ChapterKeys(book *types.BookData, chapters []types.ChapterItem) map[int]str
 // Analyze produces the book's fact ledger. Chapters whose text, cast, and
 // known places are unchanged reuse their prior facts instead of recomputing.
 // It runs after entity resolution (place-kind entities seed the canon) and
-// uses the same roster as the dialogue layer, so facts and spans agree.
+// includes indexed people even before the writer confirms their character cards.
 func Analyze(book *types.BookData, chapters []types.ChapterItem, shouldAnalyze func(types.ChapterItem) bool) *types.PlotwalkData {
-	roster := dialogue.ConfirmedRoster(book)
+	roster := dialogue.InspectionRoster(book)
 	knownPlaces := knownPlaces(book)
 
 	var prior *types.PlotwalkData

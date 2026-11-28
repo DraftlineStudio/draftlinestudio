@@ -1,0 +1,148 @@
+package dialogue
+
+import (
+	"strings"
+	"testing"
+)
+
+// The resolver's acceptance cases. Each fixture is invented prose; expected
+// maps a unique fragment of a line to "speaker/tier-class" where tier-class
+// is "explicit" (tag-grade), "inferred", "ambiguous", or "unknown".
+func TestConversationResolverAcceptance(t *testing.T) {
+	type want struct {
+		fragment string
+		speaker  string
+		class    string
+	}
+	davidMark := []RosterEntry{{Key: "david", Name: "David"}, {Key: "mark", Name: "Mark"}}
+	threeHander := []RosterEntry{{Key: "david", Name: "David"}, {Key: "mark", Name: "Mark"}, {Key: "josie", Name: "Josie"}}
+
+	cases := []struct {
+		name   string
+		text   string
+		roster []RosterEntry
+		wants  []want
+	}{
+		{
+			name: "two person exchange infers turn taking",
+			text: "Mark stepped into David's living room.\n\n" +
+				"“Go have a sit on da davenport, bud,” David said.\n\n" +
+				"“What the hell is a davenport?”\n\n" +
+				"“It's a couch,” David said. “Are you coming?”\n\n" +
+				"“In a minute.”\n\n" +
+				"“You said that ten minutes ago.”\n\n" +
+				"“Then you know my answer.”",
+			roster: davidMark,
+			wants: []want{
+				{"davenport, bud", "david", "explicit"},
+				{"What the hell", "mark", "inferred"},
+				{"Are you coming", "david", "explicit"},
+				{"In a minute", "mark", "inferred"},
+				{"ten minutes ago", "david", "inferred"},
+				{"know my answer", "mark", "inferred"},
+			},
+		},
+		{
+			name:   "same speaker keeps both fragments around a tag",
+			text:   "“I checked upstairs,” David said. “Nobody's there.”",
+			roster: davidMark,
+			wants: []want{
+				{"I checked upstairs", "david", "explicit"},
+				{"Nobody's there", "david", "explicit"},
+			},
+		},
+		{
+			name:   "action beat subject speaks, object does not",
+			text:   "David looked at Mark. “We leave at dawn.”",
+			roster: davidMark,
+			wants:  []want{{"leave at dawn", "david", "explicit"}},
+		},
+		{
+			name: "third participant leaves honest candidates",
+			text: "Mark and Josie stepped into David's living room.\n\n" +
+				"“Go have a sit on da davenport,” David said.\n\n" +
+				"“What the hell is a davenport?”",
+			roster: threeHander,
+			wants: []want{
+				{"davenport,”", "david", "explicit"},
+				{"What the hell", "unknown", "ambiguous"},
+			},
+		},
+		{
+			name: "directed question resolves the answer despite a third person",
+			text: "Mark and Josie stepped into David's living room.\n\n" +
+				"“Mark, did you bring the keys?” David asked.\n\n" +
+				"“They're in my pocket.”",
+			roster: threeHander,
+			wants: []want{
+				{"bring the keys", "david", "explicit"},
+				{"in my pocket", "mark", "inferred"},
+			},
+		},
+		{
+			name: "ambiguous turn does not poison a later tag",
+			text: "Mark and Josie stepped into David's living room.\n\n" +
+				"“Take a seat,” David said.\n\n" +
+				"“Where?”\n\n" +
+				"“Over there,” Josie said.",
+			roster: threeHander,
+			wants: []want{
+				{"Take a seat", "david", "explicit"},
+				{"Over there", "josie", "explicit"},
+			},
+		},
+		{
+			name: "an absent person stays out of the pool",
+			text: "Mark stepped into David's living room. They had been talking about Josie all week.\n\n" +
+				"“Has she called you back?” David asked.\n\n" +
+				"“Not once.”",
+			roster: threeHander,
+			wants: []want{
+				{"called you back", "david", "explicit"},
+				{"Not once", "mark", "inferred"},
+			},
+		},
+	}
+
+	classOf := func(tier string) string {
+		switch tier {
+		case "tag", "adjacent-tag", "pretag":
+			return "explicit"
+		case "inferred", "continuation":
+			return "inferred"
+		case "ambiguous":
+			return "ambiguous"
+		}
+		return "unknown"
+	}
+	// Explicit fragments carried by continuation inside the same turn count
+	// as explicit for acceptance purposes.
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			results := AttributeChapter(tc.text, tc.roster)
+			for _, w := range tc.wants {
+				found := false
+				for _, r := range results {
+					if !strings.Contains(r.Text, w.fragment) || r.Kind == "narration" {
+						continue
+					}
+					found = true
+					class := classOf(r.Tier)
+					if w.class == "explicit" && class == "inferred" && r.Speaker == w.speaker {
+						class = "explicit"
+					}
+					if r.Speaker != w.speaker || class != w.class {
+						t.Fatalf("%q: got %s/%s (tier %s, candidates %v), want %s/%s",
+							w.fragment, r.Speaker, class, r.Tier, r.Candidates, w.speaker, w.class)
+					}
+					if w.class == "ambiguous" && len(r.Candidates) < 2 {
+						t.Fatalf("%q: ambiguous without candidates", w.fragment)
+					}
+				}
+				if !found {
+					t.Fatalf("fragment %q not found in any dialogue sentence", w.fragment)
+				}
+			}
+		})
+	}
+}

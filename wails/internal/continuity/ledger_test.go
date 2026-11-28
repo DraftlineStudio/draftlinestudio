@@ -477,28 +477,24 @@ func TestGuessedSpeechManufacturesNoParticipant(t *testing.T) {
 	assertNoSignal(t, Build(book), "ambiguous-dialogue")
 }
 
-func TestAmbiguousDialogueTrustsInSceneGuesses(t *testing.T) {
-	bindingLine := func(id string, start, end int, name string) types.Fact {
-		fact := ledgerFact(id, "speech.line", 0, start, end, []string{name}, "", "tag")
-		fact.Producer = "attribution:tag"
-		return fact
-	}
+func TestAmbiguousDialogueCarriesResolverCandidates(t *testing.T) {
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
 		speakerMention("f-quill", 0, 10, 15, "Quill"),
-		ledgerFact("f-keller", "presence.enter", 0, 20, 26, []string{"Keller"}, "", ""),
-		bindingLine("f-quill-line", 30, 40, "Quill"),
-		ledgerFact("f-guess", "speech.unattributed", 0, 50, 60, []string{"Quill"}, "", "alternation"),
+		ledgerFact("f-amb", "speech.unattributed", 0, 50, 60, []string{"Mara", "Quill"}, "", "ambiguous"),
 	})
-	assertNoSignal(t, Build(book), "ambiguous-dialogue")
+	item := assertSignal(t, Build(book), "ambiguous-dialogue")
+	if item.Title != "Ambiguous speaker; candidates: Mara, Quill" {
+		t.Fatalf("unexpected title %q", item.Title)
+	}
 }
 
-func TestAmbiguousDialogueStillFlagsColdGuesses(t *testing.T) {
+func TestAmbiguousDialogueIgnoresResolvedTurnsWithoutCandidates(t *testing.T) {
 	book := ledgerBook([]types.Fact{
 		ledgerFact("f-mara", "presence.enter", 0, 0, 4, []string{"Mara"}, "", ""),
 		speakerMention("f-quill", 0, 10, 15, "Quill"),
 		ledgerFact("f-keller", "presence.enter", 0, 20, 26, []string{"Keller"}, "", ""),
-		ledgerFact("f-guess", "speech.unattributed", 0, 50, 60, []string{"Varga"}, "", "alternation"),
+		ledgerFact("f-one", "speech.unattributed", 0, 50, 60, []string{"Mara"}, "", "ambiguous"),
 	})
-	assertSignal(t, Build(book), "ambiguous-dialogue")
+	assertNoSignal(t, Build(book), "ambiguous-dialogue")
 }

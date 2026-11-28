@@ -1,5 +1,6 @@
 // Per-sentence speaker attribution for Read Aloud cast mode. Pure module —
-import { applySelfIntroductions, applyTrail } from './trail'
+import { namedBeatSpeaker, possessiveBeatPronoun, previousAddressee } from './beats'
+import { applyConversation, applySelfIntroductions } from './conversation'
 // no store imports, no editor types — so it unit-tests like segmentation.ts.
 //
 // Input is the full chapter's sentences (collectSentences output: text plus
@@ -29,13 +30,15 @@ export interface RosterEntry {
 }
 
 export type SentenceKind = 'narration' | 'dialogue' | 'mixed'
-export type Confidence = 'tag' | 'adjacent-tag' | 'pretag' | 'trail' | 'continuation' | 'nearby' | 'alternation' | 'none'
+export type Confidence = 'tag' | 'adjacent-tag' | 'pretag' | 'inferred' | 'trail' | 'continuation' | 'nearby' | 'alternation' | 'ambiguous' | 'none'
 
 export interface AttributedSentence {
   from: number // join key back to DocSentence.from
   speaker: SpeakerKey
   kind: SentenceKind
   confidence: Confidence
+  // Plausible speakers of an ambiguous turn.
+  candidates?: SpeakerKey[]
   // Quoted-speech char ranges (quote marks included) — cast mode splits the
   // sentence along these so narration asides stay in the narrator's voice.
   quotedRanges: Array<[number, number]>
@@ -281,9 +284,9 @@ const SELF_GESTURE_NOUNS = new Set([
 // Remembered dialogue ("Ruiz had said", a beat opening "Ruiz had just
 // shrugged") keeps its speaker for playback but stays out of the live
 // conversation's turn-taking state. Kept in sync with the Go cascade.
-const PAST_TAG_RE = /\b(?:had|would)\s+(?:just\s+)?(?:said|says|asked|told|replied|answered|whispered|muttered|shouted|called|added|warned|promised)\b/i
+export const PAST_TAG_RE = /\b(?:had|would)\s+(?:just\s+)?(?:said|says|asked|told|replied|answered|whispered|muttered|shouted|called|added|warned|promised)\b/i
 
-const ANCHOR_PLUPERFECT_RE = /^\W*\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?\s+(?:had|would)\b/u
+export const ANCHOR_PLUPERFECT_RE = /^\W*\p{Lu}[\w'’]*(?:\s+\p{Lu}[\w'’]*)?\s+(?:had|would)\b/u
 
 function inSentencePronoun(text: string, after: number): Pronoun | null {
   const clean = (field: string) => {
@@ -589,30 +592,33 @@ export function attributeSpeakers(
     //    quote opens, or in the immediately preceding narration sentence of
     //    the same paragraph.
     if (!speaker && scan.quoteOpensHere && !scan.startsInsideQuote) {
-      const beforeHits = findRosterHits(scan.unquotedBeforeQuote, matchers)
-      if (beforeHits.length) {
-        speaker = beforeHits[beforeHits.length - 1].key
-        confidence = 'pretag'
-      } else if (i > 0 && scans[i - 1].kind === 'narration' && sentences[i - 1].block === sentence.block) {
-        const prevHits = findRosterHits(sentences[i - 1].text, matchers)
-        if (prevHits.length === 1) {
-          speaker = prevHits[0].key
-          confidence = 'pretag'
-        } else if (prevHits.length === 0) {
-          const lead = findLeadingPronoun(sentences[i - 1].text)
-          if (lead) {
-            speaker = resolveStandalonePronoun(i - 1, lead)
-            if (speaker) confidence = 'pretag'
-          }
-        }
+      let beat = scan.unquotedBeforeQuote
+      let beatIndex = i
+      if (!beat.trim() && i > 0 && scans[i - 1].kind === 'narration' && sentences[i - 1].block === sentence.block) {
+        beat = sentences[i - 1].text
+        beatIndex = i - 1
       }
+      const hits = findRosterHits(beat, matchers)
+      speaker = namedBeatSpeaker(beat, hits)
+      const reaction = possessiveBeatPronoun(beat)
+      if (!speaker && reaction) {
+        speaker = previousAddressee(i, sentences, scans, out, text => findRosterHits(text, matchers))
+        const evidence = speaker ? genderEvidence.get(speaker) : undefined
+        if (!evidenceEmpty(evidence) && !evidenceSupports(evidence, reaction)) speaker = null
+      }
+      if (!speaker && hits.length === 0) {
+        const lead = findLeadingPronoun(beat)
+        if (lead) speaker = resolveStandalonePronoun(beatIndex, lead)
+      }
+      if (speaker) confidence = 'pretag'
     }
 
     // 3. Quote continuation: the segmenter split inside the quote, or the
     //    speech continued across a paragraph boundary.
     if (!speaker && scan.startsInsideQuote && lastSpeaker) {
       speaker = lastSpeaker
-      confidence = 'continuation'
+      const previous = out[i - 1].confidence
+      confidence = previous === 'alternation' || previous === 'none' ? previous : 'continuation'
     }
 
     // 3b. One paragraph, one speaker: further dialogue in a paragraph whose
@@ -621,57 +627,6 @@ export function attributeSpeakers(
     if (!speaker && paraCharSpeaker) {
       speaker = paraCharSpeaker
       confidence = 'continuation'
-    }
-
-    // 4. Nearby mention within this paragraph. A previous paragraph is held
-    //    until after turn-taking: in alternating dialogue, an action beat for
-    //    speaker A commonly precedes speaker B's answer and must not steal it.
-    if (!speaker) {
-      for (let j = i - 1; j >= 0 && sentences[j].block === sentence.block; j--) {
-        if (scans[j].kind !== 'narration') continue
-        const hits = findRosterHits(sentences[j].text, matchers)
-        if (hits.length === 1) {
-          speaker = hits[0].key
-          confidence = 'nearby'
-          break
-        }
-        if (hits.length > 1) break
-      }
-    }
-
-    // 5. Alternation: an untagged fresh dialogue paragraph answers the
-    //    previous paragraph's speaker with the other of the two most recent
-    //    speakers. Applies in any scene — multi-party scenes going all
-    //    narrator is worse than an occasional wrong hand-off.
-    if (!speaker && newParagraph && recentSpeakers.length === 2
-      && prevParaSpeaker && prevParaSpeaker === recentSpeakers[0]) {
-      speaker = recentSpeakers[1]
-      confidence = 'alternation'
-    }
-
-    // 5b. Monologue continuation: with exactly one speaker active in the
-    //     scene, an untagged dialogue paragraph continues that speaker.
-    if (!speaker && newParagraph && sceneSpeakers.size === 1
-      && prevParaSpeaker && sceneSpeakers.has(prevParaSpeaker)) {
-      speaker = prevParaSpeaker
-      confidence = 'alternation'
-    }
-
-    // 5c. Previous-paragraph mention is a last-resort local hint after
-    // stronger conversational continuity has had its chance.
-    if (!speaker && sentence.block !== undefined) {
-      const scope = sentence.block - 1
-      for (let j = i - 1; j >= 0; j--) {
-        if (sentences[j].block !== scope) continue
-        if (scans[j].kind !== 'narration') continue
-        const hits = findRosterHits(sentences[j].text, matchers)
-        if (hits.length === 1) {
-          speaker = hits[0].key
-          confidence = 'nearby'
-          break
-        }
-        if (hits.length > 1) break
-      }
     }
 
     // 6. Unknown.
@@ -684,7 +639,7 @@ export function attributeSpeakers(
     // gender ledger (guessed continuations/alternations don't — a wrong
     // hand-off must not compound into wrong voices later).
     if (pronoun && speaker !== 'unknown'
-      && (confidence === 'tag' || confidence === 'adjacent-tag' || confidence === 'pretag' || confidence === 'nearby')) {
+      && (confidence === 'tag' || confidence === 'adjacent-tag' || confidence === 'pretag')) {
       bumpEvidence(speaker, pronoun)
     }
 
@@ -727,21 +682,20 @@ export function attributeSpeakers(
 
   applySelfIntroductions(out, sentences, scans, matchers)
 
-  // Backfill: a tag anywhere in a quote span names the whole span. The
-  // segmenter often splits “Stop. Now,” he said. so the tag lands in a later
-  // sentence than the speech's start.
-  const spanSpeaker = new Map<number, SpeakerKey>()
+  // Backfill tagged quote spans without promoting conversational guesses.
+  const spanSpeaker = new Map<number, AttributedSentence>()
+  const rank: Partial<Record<Confidence, number>> = { tag: 3, 'adjacent-tag': 2, pretag: 1 }
   for (let i = 0; i < out.length; i++) {
     const spanId = scans[i].spanId
-    if (spanId !== null && out[i].speaker !== 'unknown' && out[i].speaker !== 'narrator' && !spanSpeaker.has(spanId)) {
-      spanSpeaker.set(spanId, out[i].speaker)
-    }
+    if (spanId === null || out[i].speaker === 'unknown' || out[i].speaker === 'narrator') continue
+    const existing = spanSpeaker.get(spanId)
+    if ((rank[out[i].confidence] ?? 0) > (existing ? rank[existing.confidence] ?? 0 : 0)) spanSpeaker.set(spanId, out[i])
   }
   for (let i = 0; i < out.length; i++) {
     const spanId = scans[i].spanId
-    if (spanId === null || out[i].speaker !== 'unknown') continue
-    const speaker = spanSpeaker.get(spanId)
-    if (speaker) out[i] = { ...out[i], speaker, confidence: 'continuation' }
+    if (spanId === null || (out[i].speaker !== 'unknown' && out[i].confidence !== 'alternation')) continue
+    const anchor = spanSpeaker.get(spanId)
+    if (anchor) out[i] = { ...out[i], speaker: anchor.speaker, confidence: 'continuation' }
   }
 
   // One paragraph, one speaker (post-pass): when a paragraph's dialogue
@@ -769,7 +723,7 @@ export function attributeSpeakers(
     blockStart = blockEnd
   }
 
-  applyTrail(out, sentences)
+  applyConversation(out, sentences, scans, matchers)
 
   for (const attributed of out) {
     lineCounts.set(attributed.speaker, (lineCounts.get(attributed.speaker) ?? 0) + 1)

@@ -22,7 +22,7 @@ var backwardTimeCues = map[string]bool{"ago": true, "earlier": true, "before": t
 
 // ledgerBindingTiers are attribution tiers trusted to bind a spoken line to
 // its speaker (the plotwalk producer's own notion of binding).
-var ledgerBindingTiers = map[string]bool{"tag": true, "adjacent-tag": true, "pretag": true, "trail": true}
+var ledgerBindingTiers = map[string]bool{"tag": true, "adjacent-tag": true, "pretag": true, "trail": true, "inferred": true}
 
 // detailModifiers is the closed contradiction-prone lexicon for entity.detail
 // comparisons, mapping each color or material word to a normalized form so
@@ -304,35 +304,33 @@ func ambiguousDialogueSignals(ctx *ledgerContext) []types.ContinuitySignal {
 	}
 	var result []types.ContinuitySignal
 	for _, fact := range ctx.facts {
-		if fact.Type != "speech.unattributed" && !(fact.Type == "speech.line" && fact.Qualifier == "alternation") {
+		if fact.Type != "speech.unattributed" || fact.Object == "recalled" {
 			continue
 		}
-		if fact.Object == "recalled" {
-			continue
-		}
-		candidates := nearby(fact)
-		if len(candidates) < 3 {
-			continue
-		}
-		// A weak guess naming one of the scene's own participants is the
-		// conversational trail doing its job; only a guessless line, or a
-		// guess of someone outside the exchange, is worth a review question.
-		if len(fact.SubjectNames) > 0 {
-			guess := strings.ToLower(fact.SubjectNames[0])
-			inScene := false
-			for _, name := range candidates {
-				if strings.ToLower(name) == guess {
-					inScene = true
-					break
-				}
+		var candidates []string
+		var detail string
+		switch {
+		case fact.Qualifier == "ambiguous" && len(fact.SubjectNames) >= 2:
+			// The conversation resolver found the turn's real respondents and
+			// could not settle between them.
+			candidates = fact.SubjectNames
+			detail = fmt.Sprintf("The conversation in %s leaves %d plausible speakers for this line. Review which of them speaks it.", ctx.chapterLabel(fact.ChapterIndex), len(candidates))
+			if len(fact.Evidence) > 0 {
+				detail += " Evidence: " + strings.Join(fact.Evidence, "; ") + "."
 			}
-			if inScene {
+		case len(fact.SubjectNames) == 0:
+			// No conversational anchor at all: worth review only when the
+			// scene has enough people for the line to be genuinely unclear.
+			candidates = nearby(fact)
+			if len(candidates) < 3 {
 				continue
 			}
+			detail = fmt.Sprintf("This line in %s carries no attribution evidence, and %d characters take part in its scene. Review which of them speaks it.", ctx.chapterLabel(fact.ChapterIndex), len(candidates))
+		default:
+			continue
 		}
 		ids, names := ctx.characterRefs(candidates)
 		title := "Ambiguous speaker; candidates: " + strings.Join(candidates, ", ")
-		detail := fmt.Sprintf("This line in %s carries no binding attribution, and %d characters take part in its scene. Review which of them speaks it.", ctx.chapterLabel(fact.ChapterIndex), len(candidates))
 		result = append(result, signal("ambiguous-dialogue", "dialogue", "review", title, detail, ids, names, []types.ContinuitySource{ctx.factSource(fact)}, .7))
 	}
 	return result

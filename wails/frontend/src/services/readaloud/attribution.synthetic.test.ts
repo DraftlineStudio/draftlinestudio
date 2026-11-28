@@ -74,6 +74,16 @@ describe('attributeSpeakers', () => {
     expect(dialogue.every(sentence => sentence.speaker === MARCUS)).toBe(true)
   })
 
+  it('keeps a directed action beat and the addressee’s reply with their speakers', () => {
+    const input = paragraphs(
+      'Marcus glared at Renee. “Is the gate open? At this hour?”',
+      'Marcus broke the news to Renee. “The crew left it unlocked.”',
+      'Her eyes narrowed. “Since dawn?”',
+    )
+    const dialogue = attributeSpeakers(input, ROSTER).sentences.filter(sentence => sentence.kind !== 'narration')
+    expect(dialogue.map(sentence => sentence.speaker)).toEqual([MARCUS, MARCUS, MARCUS, RENEE])
+  })
+
   it('tracks a synthetic workshop exchange across tags and action beats', () => {
     const engineer = speakerKeyFor('Elias Vale')
     const roster: RosterEntry[] = [
@@ -125,7 +135,7 @@ describe('attributeSpeakers', () => {
 
   it('follows multi-paragraph speech through the re-opening quote convention', () => {
     const input = paragraphs(
-      '“I was there the night it happened, and I remember every detail of it. It started with the phone call,” Renee said.',
+      '“I was there the night it happened,” Renee said. “I remember every detail of it. It started with the phone call.',
       '“The second part of the story is worse. Nobody believed me afterward.”',
       'Marcus looked away.',
     )
@@ -188,8 +198,8 @@ describe('attributeSpeakers', () => {
     )
     const result = attributeSpeakers(input, ROSTER)
     expect(result.sentences.map(s => s.speaker)).toEqual([RENEE, MARCUS, RENEE])
-    // The bracketed-alternation pass upgrades the ride to trail grade.
-    expect(result.sentences[2].confidence).toBe('trail')
+    // The conversation resolver infers the reply from the established pair.
+    expect(result.sentences[2].confidence).toBe('inferred')
   })
 
   it('sends untagged dialogue to unknown when no rule applies', () => {
@@ -371,4 +381,49 @@ it('binds a self-introduction to its own speaker', () => {
   const intro = result.sentences[input.length - 1]
   expect(intro?.speaker).toBe(MARCUS)
   expect(intro?.confidence).toBe('tag')
+})
+
+describe('conversation resolver', () => {
+  const BECK = speakerKeyFor('Beck')
+  const TRIO: RosterEntry[] = [...ROSTER, { key: BECK, name: 'Beck', aliases: ['Beck'] }]
+
+  it('infers two-person turn-taking the way a reader does', () => {
+    const input = paragraphs(
+      "Marcus stepped into Renee's living room.",
+      '“Go have a seat on the davenport,” Renee said.',
+      '“What the hell is a davenport?”',
+      '“It is a couch,” Renee said. “Are you coming?”',
+      '“In a minute.”',
+      '“You said that ten minutes ago.”',
+      '“Then you know my answer.”',
+    )
+    const result = attributeSpeakers(input, ROSTER)
+    const dialogue = result.sentences.filter(s => s.kind !== 'narration')
+    expect(dialogue.map(s => s.speaker)).toEqual([RENEE, MARCUS, RENEE, RENEE, MARCUS, RENEE, MARCUS])
+  })
+
+  it('keeps honest candidates when two respondents are plausible', () => {
+    const input = paragraphs(
+      "Marcus and Beck stepped into Renee's living room.",
+      '“Go have a seat on the davenport,” Renee said.',
+      '“What the hell is a davenport?”',
+    )
+    const result = attributeSpeakers(input, TRIO)
+    const reply = result.sentences[result.sentences.length - 1]
+    expect(reply.speaker).toBe('unknown')
+    expect(reply.confidence).toBe('ambiguous')
+    expect(reply.candidates?.length).toBe(2)
+  })
+
+  it('resolves a directed question answer despite a third person', () => {
+    const input = paragraphs(
+      "Marcus and Beck stepped into Renee's living room.",
+      '“Marcus, did you bring the keys?” Renee asked.',
+      '“They are in my pocket.”',
+    )
+    const result = attributeSpeakers(input, TRIO)
+    const reply = result.sentences[result.sentences.length - 1]
+    expect(reply.speaker).toBe(MARCUS)
+    expect(reply.confidence).toBe('inferred')
+  })
 })

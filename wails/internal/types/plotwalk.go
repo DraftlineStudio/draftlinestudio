@@ -66,4 +66,13 @@ type Fact struct {
 	// ("attribution:tag", "roster", "lexicon:transition"), so provenance
 	// survives into every inspection built on it.
 	Producer string `json:"producer,omitempty"`
+
+	// Rule names the conversational resolution that produced an inferred or
+	// ambiguous speech fact ("two_person_response", "directed_reply",
+	// "multiple_possible_respondents").
+	Rule string `json:"rule,omitempty"`
+
+	// Evidence records the derivation, one human-readable step per line,
+	// so every inference stays explainable where it is stored.
+	Evidence []string `json:"evidence,omitempty"`
 }

@@ -1,6 +1,10 @@
 package dialogue
 
-import "draftline/internal/types"
+import (
+	"strings"
+
+	"draftline/internal/types"
+)
 
 // The exported sentence-level surface of this package, consumed by the
 // plotwalk fact ledger. It wraps the internals that Analyze folds into
@@ -22,13 +26,24 @@ type SentenceResult struct {
 	Speaker string
 
 	// Tier names the attribution evidence: "tag", "adjacent-tag", "pretag",
-	// "nearby", "continuation", "alternation", or "none".
+	// "inferred", "continuation", "ambiguous", or "none".
 	Tier       string
 	Confidence float64
+
+	// Candidates are the plausible speakers of an ambiguous turn.
+	Candidates []string
+
+	// Rule and Evidence record the conversational derivation of an inferred
+	// or ambiguous reading.
+	Rule     string
+	Evidence []string
 
 	// QuotedRanges are the chapter-absolute byte ranges of quoted speech in
 	// this sentence, quote marks included.
 	QuotedRanges [][2]int
+
+	// QuoteSpan identifies continuous speech and is -1 for narration.
+	QuoteSpan int
 
 	// Unquoted is the sentence's text outside quotation, joined.
 	Unquoted string
@@ -44,13 +59,66 @@ func ConfirmedRoster(book *types.BookData) []RosterEntry {
 	return entries
 }
 
+// InspectionRoster includes indexed people whose character cards are unconfirmed.
+func InspectionRoster(book *types.BookData) []RosterEntry {
+	roster := confirmedCharacters(book)
+	byID := map[string]bool{}
+	byName := map[string]bool{}
+	for _, member := range roster {
+		byID[member.characterID] = true
+		byName[member.entry.Key] = true
+		for _, alias := range member.entry.Aliases {
+			byName[strings.ToLower(strings.TrimSpace(alias))] = true
+		}
+	}
+	if resolved := book.Analysis.EntityResolution; resolved != nil {
+		for _, entity := range resolved.Entities {
+			name := strings.TrimSpace(entity.Canonical)
+			key := strings.ToLower(name)
+			if entity.Kind != "person" || key == "" || byName[key] ||
+				(entity.CharacterID != "" && byID[entity.CharacterID]) {
+				continue
+			}
+			roster = append(roster, rosterCharacter{entry: RosterEntry{
+				Key: key, Name: name, Aliases: entity.Aliases,
+			}})
+			byName[key] = true
+		}
+	}
+	expandNameParts(roster)
+	entries := make([]RosterEntry, 0, len(roster))
+	for _, member := range roster {
+		entries = append(entries, member.entry)
+	}
+	return entries
+}
+
 // AttributeChapter segments chapter plaintext and attributes every sentence.
 func AttributeChapter(text string, roster []RosterEntry) []SentenceResult {
+	return AttributeChapterWithScene(text, roster, nil)
+}
+
+// AttributeChapterWithScene attributes a chapter with the fact ledger in the
+// loop: the explicit-evidence cascade runs first, scene receives that
+// preliminary reading and returns per-sentence present roster keys (the
+// ledger's narration presence), and conversation-state resolution then runs
+// against that single source of scene truth.
+func AttributeChapterWithScene(text string, roster []RosterEntry, scene func([]SentenceResult) [][]string) []SentenceResult {
 	sentences := chapterSentences(text)
 	if len(sentences) == 0 {
 		return nil
 	}
-	attributed, scans := attributeSpeakers(sentences, ChapterRoster(text, roster))
+	chapterCast := ChapterRoster(text, roster)
+	attributed, scans, matchers := cascadeSpeakers(sentences, chapterCast)
+	var presentAt [][]string
+	if scene != nil {
+		presentAt = scene(packageResults(sentences, attributed, scans))
+	}
+	resolveConversation(attributed, sentences, scans, matchers, chapterCast, presentAt)
+	return packageResults(sentences, attributed, scans)
+}
+
+func packageResults(sentences []sentence, attributed []attributedSentence, scans []quoteScan) []SentenceResult {
 	results := make([]SentenceResult, len(sentences))
 	for i, sent := range sentences {
 		results[i] = SentenceResult{
@@ -62,7 +130,11 @@ func AttributeChapter(text string, roster []RosterEntry) []SentenceResult {
 			Speaker:      attributed[i].speaker,
 			Tier:         attributed[i].confidence,
 			Confidence:   confidenceByTier[attributed[i].confidence],
+			Candidates:   attributed[i].candidates,
+			Rule:         attributed[i].rule,
+			Evidence:     attributed[i].evidence,
 			QuotedRanges: scans[i].quotedRanges,
+			QuoteSpan:    scans[i].spanID,
 			Unquoted:     scans[i].unquoted,
 		}
 	}
@@ -83,6 +155,13 @@ type MentionFinder struct {
 
 func NewMentionFinder(roster []RosterEntry) *MentionFinder {
 	return &MentionFinder{matchers: buildMatchers(roster)}
+}
+
+// LeadingSubjects returns the roster keys forming the text's leading,
+// possibly conjoined, subject ("Mara and Quill stepped…") — the sentence's
+// actor(s), as opposed to people merely discussed in it.
+func (f *MentionFinder) LeadingSubjects(text string) []string {
+	return leadingSubjects(text, f.matchers)
 }
 
 // Find returns every roster name and alias occurrence in text, in order.

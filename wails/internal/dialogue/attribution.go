@@ -196,10 +196,26 @@ type RosterEntry struct {
 type attributedSentence struct {
 	speaker    string // narrator | unknown | roster key
 	kind       string // narration | dialogue | mixed
-	confidence string // tag | adjacent-tag | pretag | continuation | nearby | alternation | none
+	confidence string // tag | adjacent-tag | pretag | inferred | continuation | ambiguous | none
+	// candidates holds the plausible speakers of an ambiguous turn.
+	candidates []string
+	// rule and evidence record how the conversation resolver settled (or
+	// declined to settle) this sentence's turn.
+	rule     string
+	evidence []string
 }
 
 func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributedSentence, []quoteScan) {
+	out, scans, matchers := cascadeSpeakers(sentences, roster)
+	resolveConversation(out, sentences, scans, matchers, roster, nil)
+	return out, scans
+}
+
+// cascadeSpeakers runs the explicit-evidence cascade only: tags, beats,
+// pronoun tags, continuations, self-introductions. Conversation-state
+// resolution runs separately so a caller can supply scene presence from the
+// fact ledger between the two stages.
+func cascadeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributedSentence, []quoteScan, []matcher) {
 	scans := scanQuotes(sentences)
 	matchers := buildMatchers(roster)
 
@@ -208,12 +224,10 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 
 	// Scene-scoped context; reset at separator blocks.
 	lastSpeaker := ""
-	prevParaSpeaker := ""       // last CHARACTER dialogue speaker of the previous paragraph
 	paraCharSpeaker := ""       // last character dialogue speaker within THIS paragraph
 	var recentSpeakers []string // last two DISTINCT dialogue speakers, most recent first
 	lastNamedKey := ""
 	lastNamedBlock := -1
-	sceneSpeakers := map[string]bool{}
 
 	prevMemory := false
 	prevMemoryBlock := -1
@@ -222,12 +236,10 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		lastSpeaker = ""
 		prevMemory = false
 		prevMemoryBlock = -1
-		prevParaSpeaker = ""
 		paraCharSpeaker = ""
 		recentSpeakers = nil
 		lastNamedKey = ""
 		lastNamedBlock = -1
-		sceneSpeakers = map[string]bool{}
 	}
 
 	bumpEvidence := func(key string, p pronounIdx) {
@@ -382,9 +394,6 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		newParagraph := i == 0 || sent.block != prevBlock
 
 		if newParagraph {
-			if paraCharSpeaker != "" {
-				prevParaSpeaker = paraCharSpeaker
-			}
 			paraCharSpeaker = ""
 		}
 		prevBlock = sent.block
@@ -516,23 +525,28 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		//    the quote opens, or in the immediately preceding narration
 		//    sentence of the same paragraph.
 		if speaker == "" && scan.quoteOpensHere && !scan.startsInsideQuote {
-			beforeHits := findRosterHits(scan.unquotedBeforeQuote, matchers)
-			if len(beforeHits) > 0 {
-				speaker = beforeHits[len(beforeHits)-1].key
-				confidence = "pretag"
-			} else if i > 0 && scans[i-1].kind == "narration" && sentences[i-1].block == sent.block {
-				prevHits := findRosterHits(sentences[i-1].text, matchers)
-				if len(prevHits) == 1 {
-					speaker = prevHits[0].key
-					confidence = "pretag"
-				} else if len(prevHits) == 0 {
-					if lead := findLeadingPronoun(sentences[i-1].text); lead != pronounNone {
-						if resolved := resolveStandalonePronoun(i-1, lead); resolved != "" {
-							speaker = resolved
-							confidence = "pretag"
-						}
+			beat, beatIndex := scan.unquotedBeforeQuote, i
+			if strings.TrimSpace(beat) == "" && i > 0 && scans[i-1].kind == "narration" && sentences[i-1].block == sent.block {
+				beat, beatIndex = sentences[i-1].text, i-1
+			}
+			hits := findRosterHits(beat, matchers)
+			speaker = namedBeatSpeaker(beat, hits)
+			if speaker == "" {
+				p := possessiveBeatPronoun(beat)
+				if p != pronounNone {
+					speaker = previousAddressee(i, sentences, scans, out, matchers)
+					if speaker != "" && !evidence[speaker].empty() && !evidence[speaker].supports(p) {
+						speaker = ""
 					}
 				}
+				if speaker == "" && len(hits) == 0 {
+					if lead := findLeadingPronoun(beat); lead != pronounNone {
+						speaker = resolveStandalonePronoun(beatIndex, lead)
+					}
+				}
+			}
+			if speaker != "" {
+				confidence = "pretag"
 			}
 		}
 
@@ -541,6 +555,9 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		if speaker == "" && scan.startsInsideQuote && lastSpeaker != "" {
 			speaker = lastSpeaker
 			confidence = "continuation"
+			if previous := out[i-1].confidence; previous == "none" || previous == "alternation" {
+				confidence = previous
+			}
 		}
 
 		// 3b. One paragraph, one speaker: further dialogue in a paragraph
@@ -549,65 +566,6 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		if speaker == "" && paraCharSpeaker != "" {
 			speaker = paraCharSpeaker
 			confidence = "continuation"
-		}
-
-		// 4. Nearby mention within this paragraph. A previous paragraph is
-		//    held until after turn-taking.
-		if speaker == "" {
-			for j := i - 1; j >= 0 && sentences[j].block == sent.block; j-- {
-				if scans[j].kind != "narration" {
-					continue
-				}
-				hits := findRosterHits(sentences[j].text, matchers)
-				if len(hits) == 1 {
-					speaker = hits[0].key
-					confidence = "nearby"
-					break
-				}
-				if len(hits) > 1 {
-					break
-				}
-			}
-		}
-
-		// 5. Alternation: an untagged fresh dialogue paragraph answers the
-		//    previous paragraph's speaker with the other of the two most
-		//    recent speakers.
-		if speaker == "" && newParagraph && len(recentSpeakers) == 2 &&
-			prevParaSpeaker != "" && prevParaSpeaker == recentSpeakers[0] {
-			speaker = recentSpeakers[1]
-			confidence = "alternation"
-		}
-
-		// 5b. Monologue continuation: with exactly one speaker active in the
-		//     scene, an untagged dialogue paragraph continues that speaker.
-		if speaker == "" && newParagraph && len(sceneSpeakers) == 1 &&
-			prevParaSpeaker != "" && sceneSpeakers[prevParaSpeaker] {
-			speaker = prevParaSpeaker
-			confidence = "alternation"
-		}
-
-		// 5c. Previous-paragraph mention is a last-resort local hint after
-		//     stronger conversational continuity has had its chance.
-		if speaker == "" {
-			scope := sent.block - 1
-			for j := i - 1; j >= 0; j-- {
-				if sentences[j].block != scope {
-					continue
-				}
-				if scans[j].kind != "narration" {
-					continue
-				}
-				hits := findRosterHits(sentences[j].text, matchers)
-				if len(hits) == 1 {
-					speaker = hits[0].key
-					confidence = "nearby"
-					break
-				}
-				if len(hits) > 1 {
-					break
-				}
-			}
 		}
 
 		// 6. Unknown.
@@ -619,7 +577,7 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		// A pronoun tag observed alongside a confident resolution feeds the
 		// gender ledger (guessed continuations/alternations don't).
 		if p != pronounNone && speaker != speakerUnknown &&
-			(confidence == "tag" || confidence == "adjacent-tag" || confidence == "pretag" || confidence == "nearby") {
+			(confidence == "tag" || confidence == "adjacent-tag" || confidence == "pretag") {
 			bumpEvidence(speaker, p)
 		}
 
@@ -654,7 +612,6 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		lastSpeaker = speaker
 		if speaker != speakerUnknown && speaker != speakerNarrator && !memory {
 			paraCharSpeaker = speaker
-			sceneSpeakers[speaker] = true
 			if len(recentSpeakers) == 0 || recentSpeakers[0] != speaker {
 				next := []string{speaker}
 				for _, key := range recentSpeakers {
@@ -699,17 +656,18 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 
 	// Backfill: a tag anywhere in a quote span names the whole span.
 	spanSpeaker := map[int]string{}
+	spanRank := map[int]int{}
 	for i := range out {
 		spanID := scans[i].spanID
 		if spanID >= 0 && out[i].speaker != speakerUnknown && out[i].speaker != speakerNarrator {
-			if _, ok := spanSpeaker[spanID]; !ok {
-				spanSpeaker[spanID] = out[i].speaker
+			if rank := tierRank[out[i].confidence]; rank >= tierRank["pretag"] && rank > spanRank[spanID] {
+				spanSpeaker[spanID], spanRank[spanID] = out[i].speaker, rank
 			}
 		}
 	}
 	for i := range out {
 		spanID := scans[i].spanID
-		if spanID < 0 || out[i].speaker != speakerUnknown {
+		if spanID < 0 || (out[i].speaker != speakerUnknown && out[i].confidence != "alternation") {
 			continue
 		}
 		if speaker, ok := spanSpeaker[spanID]; ok {
@@ -750,9 +708,7 @@ func attributeSpeakers(sentences []sentence, roster []RosterEntry) ([]attributed
 		blockStart = blockEnd
 	}
 
-	applyTrail(out, sentences, scans)
-
-	return out, scans
+	return out, scans, matchers
 }
 
 func startsUpper(text string) bool {

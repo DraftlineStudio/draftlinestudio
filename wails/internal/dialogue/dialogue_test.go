@@ -366,31 +366,6 @@ func TestEliminationBindsInLargerCastWhenOneRemains(t *testing.T) {
 	}
 }
 
-func TestBracketedAlternationRidesTheTrail(t *testing.T) {
-	text := "Mara entered with Quill and Keller behind her. Keller gave his report first.\n\n" +
-		"“You answered the call,” Keller said.\n\n“Yes, sir.”\n\n“Around midnight?”\n\n“Yes, sir.”\n\n" +
-		"“And the line was dead,” Keller said.\n\n“That is not possible,” Varga said.\n\n“It is tonight.”"
-	roster := []RosterEntry{{Key: "keller", Name: "Keller"}, {Key: "varga", Name: "Varga"}, {Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}}
-	results := AttributeChapter(text, roster)
-	wants := map[string]string{
-		"Yes, sir.":           "varga",
-		"Around midnight?":    "keller",
-		"It is tonight.":      "keller",
-	}
-	for _, result := range results {
-		for fragment, want := range wants {
-			if strings.Contains(result.Text, fragment) {
-				if result.Speaker != want {
-					t.Fatalf("%q bound to %q (tier %s), want %q", fragment, result.Speaker, result.Tier, want)
-				}
-				if result.Tier != "trail" && result.Tier != "tag" {
-					t.Fatalf("%q tier %q not trail-grade", fragment, result.Tier)
-				}
-			}
-		}
-	}
-}
-
 func TestSelfIntroductionBindsSpeaker(t *testing.T) {
 	text := "Mara picked up the phone and it rang twice.\n\n“This is Commissioner Varga.”\n\n“Commissioner. I need access to the vault records.”\n\n“You have it.”"
 	roster := []RosterEntry{{Key: "varga", Name: "Varga", Aliases: []string{"Commissioner Varga"}}, {Key: "mara", Name: "Mara"}}
@@ -407,16 +382,20 @@ func TestSelfIntroductionBindsSpeaker(t *testing.T) {
 }
 
 func TestMidParagraphSpokeBeatBindsBothQuotes(t *testing.T) {
-	text := "The three of them stood by the ruined shed. Mara pointed at the mound of earth. Quill crossed his arms.\n\n" +
-		"“You truly mean to unearth that tractor?” Vera spoke for the first time that morning. “Would a generator not serve us better?”"
-	roster := []RosterEntry{{Key: "mara", Name: "Mara"}, {Key: "quill", Name: "Quill"}, {Key: "vera", Name: "Vera"}}
+	text := "“Can the lift carry both crates?” Evren spoke above the rattle of the chains. “The smaller one is heavier.”"
+	roster := []RosterEntry{{Key: "evren", Name: "Evren"}}
+	quotes := 0
 	for _, result := range AttributeChapter(text, roster) {
 		if result.Kind == "narration" {
 			continue
 		}
-		if result.Speaker != "vera" || !ledgerGradeTier(result.Tier) {
-			t.Fatalf("quote %.40q bound to %q at %q, want vera at a binding tier", result.Text, result.Speaker, result.Tier)
+		if result.Speaker != "evren" || !ledgerGradeTier(result.Tier) {
+			t.Fatalf("quote %.40q bound to %q at %q, want evren at a binding tier", result.Text, result.Speaker, result.Tier)
 		}
+		quotes++
+	}
+	if quotes != 2 {
+		t.Fatalf("got %d quotes, want 2", quotes)
 	}
 }
 

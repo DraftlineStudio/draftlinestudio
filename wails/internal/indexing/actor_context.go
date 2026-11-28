@@ -7,7 +7,7 @@ import (
 
 var actorVerbs = map[string]bool{
 	"said": true, "asked": true, "replied": true, "answered": true,
-	"whispered": true, "muttered": true, "shouted": true,
+	"whispered": true, "muttered": true, "shouted": true, "spoke": true,
 	"nodded": true, "shrugged": true, "smiled": true, "frowned": true,
 	"laughed": true, "wept": true, "grinned": true, "sighed": true,
 }

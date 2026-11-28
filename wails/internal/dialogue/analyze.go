@@ -22,7 +22,7 @@ import (
 // Engine names the attributor's behavior version; bump it with ANY change
 // to attribution results — cached chapters are reused verbatim while it
 // matches, so an unbumped change never reaches analyzed books.
-const Engine = "attribution-v8"
+const Engine = "attribution-v9"
 
 var confidenceByTier = map[string]float64{
 	"tag":          0.95,
@@ -30,8 +30,10 @@ var confidenceByTier = map[string]float64{
 	"pretag":       0.75,
 	"nearby":       0.60,
 	"continuation": 0.55,
+	"inferred":     0.80,
 	"trail":        0.80,
 	"alternation":  0.40,
+	"ambiguous":    0.30,
 	"none":         0,
 }
 
@@ -52,6 +54,12 @@ type rosterCharacter struct {
 // auto-detected ones the writer accepted, the same confirmation rule the
 // continuity and search layers use.
 func confirmedRoster(book *types.BookData) []rosterCharacter {
+	roster := confirmedCharacters(book)
+	expandNameParts(roster)
+	return roster
+}
+
+func confirmedCharacters(book *types.BookData) []rosterCharacter {
 	entityByCharacter := map[string]string{}
 	if book.Analysis.EntityResolution != nil {
 		for _, entity := range book.Analysis.EntityResolution.Entities {
@@ -82,7 +90,6 @@ func confirmedRoster(book *types.BookData) []rosterCharacter {
 			name:        name,
 		})
 	}
-	expandNameParts(roster)
 	return roster
 }
 

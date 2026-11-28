@@ -774,3 +774,67 @@ func TestPeriodFormRememberedTagIsRecalled(t *testing.T) {
 		}
 	}
 }
+
+func TestActionBeatAttributesEverySentenceToItsSubject(t *testing.T) {
+	text := "Mara glanced at Quill. “Can the kiln wait? Until noon? The clay needs another hour.”"
+	facts := extract(t, text)
+	if open := factsOfType(facts, "speech.unattributed"); len(open) != 0 {
+		t.Fatalf("tagged quote produced ambiguity: %+v", open)
+	}
+	lines := factsOfType(facts, "speech.line")
+	if len(lines) != 3 {
+		t.Fatalf("got %d speech sentences, want 3", len(lines))
+	}
+	for _, line := range lines {
+		if firstSubject(line) != "Mara" {
+			t.Fatalf("wrong speaker: %+v", line)
+		}
+	}
+}
+
+func TestAmbiguousMultiSentenceQuoteHasOneFullRange(t *testing.T) {
+	quote := "“The shelf is still warm. Really? Leave it overnight.”"
+	for _, prefix := range []string{"", "“The kiln is off,” Mara said.\n\n"} {
+		text := prefix + quote
+		open := factsOfType(extract(t, text), "speech.unattributed")
+		if len(open) != 1 || text[open[0].StartOffset:open[0].EndOffset] != quote {
+			t.Fatalf("want one ambiguity covering the full quote, got %+v", open)
+		}
+	}
+}
+
+func TestPossessiveReactionBindsExplicitAddressee(t *testing.T) {
+	text := "Quill broke the news to Mara. “We lost the blue glaze. The jar fell off the cart.”\n\n" +
+		"Her mouth fell open. “The whole jar?”"
+	lines := factsOfType(extract(t, text), "speech.line")
+	if len(lines) != 3 || firstSubject(lines[2]) != "Mara" || lines[2].Qualifier != "pretag" {
+		t.Fatalf("reaction did not bind the addressee: %+v", lines)
+	}
+}
+
+func TestLedgerPresenceFeedsAttribution(t *testing.T) {
+	text := "Mara stepped into Quill's workshop. They had been talking about Varga all week.\n\n" +
+		"“Has she called you back?” Quill asked.\n\n" +
+		"“Not once.”"
+	facts := extract(t, text)
+	lines := factsOfType(facts, "speech.line")
+	replyIdx := -1
+	for i := range lines {
+		if lines[i].Qualifier == "inferred" {
+			replyIdx = i
+		}
+	}
+	if replyIdx < 0 || firstSubject(lines[replyIdx]) != "Mara" {
+		t.Fatalf("reply not inferred to the one present respondent: %+v", lines)
+	}
+	if lines[replyIdx].Rule != "two_person_response" || len(lines[replyIdx].Evidence) == 0 {
+		t.Fatalf("inference did not store its derivation: %+v", lines[replyIdx])
+	}
+	for _, fact := range factsOfType(facts, "speech.unattributed") {
+		for _, name := range fact.SubjectNames {
+			if name == "Varga" {
+				t.Fatalf("discussed-only character entered the speaker pool: %+v", fact)
+			}
+		}
+	}
+}

@@ -44,6 +44,36 @@ func TestAnalyzeBuildsLedgerAndReusesUnchangedChapters(t *testing.T) {
 	}
 }
 
+func TestAnalyzeAttributesBothQuotesToUnconfirmedPerson(t *testing.T) {
+	for _, status := range []string{"review", "rejected"} {
+		t.Run(status, func(t *testing.T) {
+			book := testBook("<p>“Is the kiln cool?” Tavren spoke over the hum of the vent. “The glaze still looks wet.”</p>")
+			book.Analysis.Plotwalk = Analyze(book, book.Body, nil)
+			book.Analysis.EntityResolution = &types.EntityData{Entities: []types.EntityRecord{
+				{Canonical: "Tavren Ossick", Kind: "person", DetectionStatus: status},
+			}}
+
+			ledger := Analyze(book, book.Body, nil)
+			lines := 0
+			for _, fact := range ledger.Facts {
+				switch fact.Type {
+				case "speech.unattributed":
+					t.Fatalf("tagged quote was flagged for review: %+v", fact)
+				case "speech.line":
+					if len(fact.SubjectNames) != 1 || fact.SubjectNames[0] != "Tavren Ossick" ||
+						(fact.Qualifier != "tag" && fact.Qualifier != "adjacent-tag") {
+						t.Fatalf("want an explicit tag for Tavren Ossick, got %+v", fact)
+					}
+					lines++
+				}
+			}
+			if lines != 2 {
+				t.Fatalf("got %d attributed lines, want 2", lines)
+			}
+		})
+	}
+}
+
 func TestAnalyzeSeedsCanonFromPlaceEntities(t *testing.T) {
 	book := testBook("<p>RocBar came next on the list.</p>")
 	book.Analysis.EntityResolution = &types.EntityData{Entities: []types.EntityRecord{

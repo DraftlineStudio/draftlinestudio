@@ -17,7 +17,7 @@ import (
 // Engine names the fact producers' behavior version; bump it with ANY
 // change to extraction results — cached chapters are reused verbatim while
 // it matches, so an unbumped change never reaches analyzed books.
-const Engine = "plotwalk-v8"
+const Engine = "plotwalk-v10"
 
 // ChapterInput locates a chapter in the book. The diagnostic CLI leaves
 // everything but Text zero. KnownPlaces are proper place names proven
@@ -89,7 +89,9 @@ func newChapterContext(input ChapterInput, roster []dialogue.RosterEntry) *chapt
 	if strings.TrimSpace(input.Text) == "" {
 		return nil
 	}
-	sents := dialogue.AttributeChapter(input.Text, roster)
+	sents := dialogue.AttributeChapterWithScene(input.Text, roster, func(prelim []dialogue.SentenceResult) [][]string {
+		return NarrationPresenceTimeline(prelim, roster)
+	})
 	if len(sents) == 0 {
 		return nil
 	}

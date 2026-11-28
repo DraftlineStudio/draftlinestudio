@@ -131,7 +131,7 @@
     "producer": "attribution:tag"
   },
   {
-    "id": "7cc5d1c13eb7c32b",
+    "id": "3637539d13c19227",
     "type": "speech.unattributed",
     "chapter_index": 0,
     "paragraph_index": 2,
@@ -139,11 +139,12 @@
     "start_offset": 140,
     "end_offset": 154,
     "subject_names": [
-      "Quill"
+      "Mara",
+      "Tobin"
     ],
-    "qualifier": "alternation",
-    "confidence": 0.4,
-    "producer": "attribution:alternation"
+    "qualifier": "ambiguous",
+    "confidence": 0.3,
+    "producer": "attribution:ambiguous"
   },
   {
     "id": "631590647c7212d0",
@@ -176,7 +177,7 @@
     "producer": "attribution:continuation"
   },
   {
-    "id": "8ce9a2e72f133c3c",
+    "id": "b840a5a1dc982ee5",
     "type": "speech.unattributed",
     "chapter_index": 0,
     "paragraph_index": 5,
@@ -184,11 +185,12 @@
     "start_offset": 230,
     "end_offset": 248,
     "subject_names": [
-      "Quill"
+      "Mara",
+      "Tobin"
     ],
-    "qualifier": "alternation",
-    "confidence": 0.4,
-    "producer": "attribution:alternation"
+    "qualifier": "ambiguous",
+    "confidence": 0.3,
+    "producer": "attribution:ambiguous"
   },
   {
     "id": "50da1548d2c4cc56",

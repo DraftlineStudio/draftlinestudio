@@ -9,7 +9,7 @@ import "draftline/internal/types"
 
 // weakTiers are attribution tiers that record conversational guesswork
 // rather than textual evidence.
-var weakTiers = map[string]bool{"alternation": true, "none": true}
+var weakTiers = map[string]bool{"alternation": true, "ambiguous": true, "none": true}
 
 func sceneFacts(ctx *chapterContext) []types.Fact {
 	var facts []types.Fact
@@ -23,6 +23,16 @@ func sceneFacts(ctx *chapterContext) []types.Fact {
 
 func speechFacts(ctx *chapterContext) []types.Fact {
 	var facts []types.Fact
+	type unresolvedQuote struct {
+		sentence, start, end  int
+		speaker, object, tier string
+		confidence            float64
+		candidates            []string
+		rule                  string
+		evidence              []string
+	}
+	var unresolved []unresolvedQuote
+	bySpan := map[int]int{}
 	for i, sent := range ctx.sents {
 		if sent.Kind == "narration" || len(sent.QuotedRanges) == 0 {
 			continue
@@ -37,16 +47,37 @@ func speechFacts(ctx *chapterContext) []types.Fact {
 			object = "recalled"
 		}
 		if speaker == "unknown" || weakTiers[sent.Tier] {
-			var subjects []string
-			if speaker != "unknown" {
-				subjects = []string{speaker}
+			if index, found := bySpan[sent.QuoteSpan]; found {
+				quote := &unresolved[index]
+				quote.end = end
+				if quote.speaker != speaker {
+					quote.speaker, quote.tier, quote.confidence = "unknown", "none", 0
+				}
+			} else {
+				bySpan[sent.QuoteSpan] = len(unresolved)
+				unresolved = append(unresolved, unresolvedQuote{i, start, end, speaker, object, sent.Tier, sent.Confidence, sent.Candidates, sent.Rule, sent.Evidence})
 			}
-			facts = append(facts, ctx.fact("speech.unattributed", i, start, end, subjects, object, sent.Tier, "attribution:"+sent.Tier, sent.Confidence))
 			continue
 		}
 		ctx.speakerOf[i] = speaker
 		ctx.tierOf[i] = sent.Tier
-		facts = append(facts, ctx.fact("speech.line", i, start, end, []string{speaker}, object, sent.Tier, "attribution:"+sent.Tier, sent.Confidence))
+		fact := ctx.fact("speech.line", i, start, end, []string{speaker}, object, sent.Tier, "attribution:"+sent.Tier, sent.Confidence)
+		fact.Rule = sent.Rule
+		fact.Evidence = sent.Evidence
+		facts = append(facts, fact)
+	}
+	for _, quote := range unresolved {
+		var subjects []string
+		if quote.speaker != "unknown" {
+			subjects = []string{quote.speaker}
+		} else if quote.tier == "ambiguous" {
+			subjects = append(subjects, quote.candidates...)
+		}
+		fact := ctx.fact("speech.unattributed", quote.sentence, quote.start, quote.end, subjects,
+			quote.object, quote.tier, "attribution:"+quote.tier, quote.confidence)
+		fact.Rule = quote.rule
+		fact.Evidence = quote.evidence
+		facts = append(facts, fact)
 	}
 	return facts
 }

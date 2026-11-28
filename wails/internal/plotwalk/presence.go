@@ -3,6 +3,7 @@ package plotwalk
 import (
 	"strings"
 
+	"draftline/internal/dialogue"
 	"draftline/internal/types"
 )
 
@@ -24,16 +25,7 @@ func presenceFacts(ctx *chapterContext) []types.Fact {
 		}
 
 		isNarration := sent.Kind == "narration"
-		enterCue := [2]int{-1, -1}
-		exitCue := [2]int{-1, -1}
-		if isNarration {
-			if loc := transitionCueRe.FindStringIndex(sent.Text); loc != nil && !transitiveObjectCue(sent.Text, loc) {
-				enterCue = [2]int{loc[0], loc[1]}
-			}
-			if loc := exitCueRe.FindStringIndex(sent.Text); loc != nil {
-				exitCue = [2]int{loc[0], loc[1]}
-			}
-		}
+		enterCue, exitCue := sentenceCues(sent.Text, isNarration)
 
 		perSentence := map[string]bool{}
 		for _, mention := range ctx.mentions[i] {
@@ -42,26 +34,18 @@ func presenceFacts(ctx *chapterContext) []types.Fact {
 			}
 			perSentence[mention.Key] = true
 			start, end := sent.Start+mention.Start, sent.Start+mention.End
-			possessive := strings.HasPrefix(sent.Text[mention.End:], "'s") || strings.HasPrefix(sent.Text[mention.End:], "’s")
-
-			// A subject in remembered time ("Marsh had walked in years
-			// before") moves nobody through the live scene.
-			remembered := pluperfectAfterMention(sent.Text, mention.End)
-			switch {
-			case enterCue[0] >= 0 && mention.End <= enterCue[0] && !possessive && !remembered:
+			switch decidePresence(sent.Text, mention, enterCue, exitCue, seen[mention.Key]) {
+			case presenceEnter:
 				facts = append(facts, ctx.fact("presence.enter", i, start, end, []string{mention.Key}, "", "", "lexicon:transition", .85))
 				seen[mention.Key] = true
-			case exitCue[0] >= 0 && mention.End <= exitCue[0] && !possessive && !remembered:
+			case presenceExit:
 				facts = append(facts, ctx.fact("presence.exit", i, start, end, []string{mention.Key}, "", "", "lexicon:exit", .8))
 				delete(seen, mention.Key)
-			case !seen[mention.Key]:
-				qualifier := "named"
-				confidence := .9
-				if possessive {
-					qualifier = "possessive"
-					confidence = .6
-				}
-				facts = append(facts, ctx.fact("presence.mention", i, start, end, []string{mention.Key}, "", qualifier, "roster", confidence))
+			case presenceMentionNamed:
+				facts = append(facts, ctx.fact("presence.mention", i, start, end, []string{mention.Key}, "", "named", "roster", .9))
+				seen[mention.Key] = true
+			case presenceMentionPossessive:
+				facts = append(facts, ctx.fact("presence.mention", i, start, end, []string{mention.Key}, "", "possessive", "roster", .6))
 				seen[mention.Key] = true
 			}
 		}
@@ -109,3 +93,113 @@ func transitiveObjectCue(text string, cue []int) bool {
 	}
 	return false
 }
+
+// presenceDecision is the shared narration-presence reading used by both the
+// stored facts and the attribution timeline, so the engine has exactly one
+// notion of who is in the scene.
+type presenceDecision int
+
+const (
+	presenceNone presenceDecision = iota
+	presenceEnter
+	presenceExit
+	presenceMentionNamed
+	presenceMentionPossessive
+)
+
+// decidePresence classifies one narration mention against its sentence.
+func decidePresence(text string, mention dialogue.Mention, enterCue, exitCue [2]int, alreadySeen bool) presenceDecision {
+	possessive := strings.HasPrefix(text[mention.End:], "'s") || strings.HasPrefix(text[mention.End:], "’s")
+	remembered := pluperfectAfterMention(text, mention.End)
+	switch {
+	case enterCue[0] >= 0 && mention.End <= enterCue[0] && !possessive && !remembered:
+		return presenceEnter
+	case exitCue[0] >= 0 && mention.End <= exitCue[0] && !possessive && !remembered:
+		return presenceExit
+	case !alreadySeen && possessive:
+		return presenceMentionPossessive
+	case !alreadySeen:
+		return presenceMentionNamed
+	}
+	return presenceNone
+}
+
+// sentenceCues finds the enter and exit movement cues of a narration sentence.
+func sentenceCues(text string, isNarration bool) (enterCue, exitCue [2]int) {
+	enterCue, exitCue = [2]int{-1, -1}, [2]int{-1, -1}
+	if !isNarration {
+		return
+	}
+	if loc := transitionCueRe.FindStringIndex(text); loc != nil && !transitiveObjectCue(text, loc) {
+		enterCue = [2]int{loc[0], loc[1]}
+	}
+	if loc := exitCueRe.FindStringIndex(text); loc != nil {
+		exitCue = [2]int{loc[0], loc[1]}
+	}
+	return
+}
+
+// NarrationPresenceTimeline walks a chapter's preliminary attribution and
+// returns, per sentence, the roster keys present in the live scene so far:
+// narration movement and mentions plus explicitly attributed speakers. This
+// is the scene truth the conversation resolver consumes.
+func NarrationPresenceTimeline(sents []dialogue.SentenceResult, roster []dialogue.RosterEntry) [][]string {
+	finder := dialogue.NewMentionFinder(roster)
+	timeline := make([][]string, len(sents))
+	seen := map[string]bool{}
+	snapshot := func() []string {
+		keys := make([]string, 0, len(seen))
+		for key := range seen {
+			keys = append(keys, key)
+		}
+		return keys
+	}
+	quotedAt := func(sent dialogue.SentenceResult, start, end int) bool {
+		for _, r := range sent.QuotedRanges {
+			if sent.Start+start >= r[0] && sent.Start+end <= r[1] {
+				return true
+			}
+		}
+		return false
+	}
+	for i, sent := range sents {
+		if dialogue.IsSceneSeparator(sent.Text) {
+			seen = map[string]bool{}
+			timeline[i] = snapshot()
+			continue
+		}
+		isNarration := sent.Kind == "narration"
+		enterCue, exitCue := sentenceCues(sent.Text, isNarration)
+		actors := map[string]bool{}
+		if isNarration {
+			for _, key := range finder.LeadingSubjects(sent.Text) {
+				actors[key] = true
+			}
+		}
+		for _, mention := range finder.Find(sent.Text) {
+			if quotedAt(sent, mention.Start, mention.End) {
+				continue
+			}
+			switch decidePresence(sent.Text, mention, enterCue, exitCue, seen[mention.Key]) {
+			case presenceEnter:
+				seen[mention.Key] = true
+			case presenceExit:
+				delete(seen, mention.Key)
+			case presenceMentionNamed, presenceMentionPossessive:
+				// A name merely discussed in narration is not in the scene;
+				// only the sentence's acting subject joins the timeline.
+				if actors[mention.Key] {
+					seen[mention.Key] = true
+				}
+			}
+		}
+		if timelineBindingTiers[sent.Tier] && sent.Speaker != "" && sent.Speaker != "unknown" && sent.Speaker != "narrator" {
+			seen[sent.Speaker] = true
+		}
+		timeline[i] = snapshot()
+	}
+	return timeline
+}
+
+// timelineBindingTiers mirrors the ledger's binding set for speaker credit.
+var timelineBindingTiers = map[string]bool{"tag": true, "adjacent-tag": true, "pretag": true, "inferred": true}
