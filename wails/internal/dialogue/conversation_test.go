@@ -217,3 +217,12 @@ func TestStructuralPronounCommaTag(t *testing.T) {
 		}
 	}
 }
+
+func TestStructuralInvertedCommaTag(t *testing.T) {
+	roster := []RosterEntry{{Key: "varga", Name: "Varga"}, {Key: "mara", Name: "Mara"}}
+	for _, r := range AttributeChapter("\u201cNot another step,\u201d ventured Varga.", roster) {
+		if r.Kind != "narration" && r.Speaker != "varga" {
+			t.Fatalf("inverted tag bound to %q at %q, want varga", r.Speaker, r.Tier)
+		}
+	}
+}

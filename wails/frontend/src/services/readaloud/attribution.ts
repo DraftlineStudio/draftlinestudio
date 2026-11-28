@@ -1,6 +1,7 @@
 // Per-sentence speaker attribution for Read Aloud cast mode. Pure module —
 import { namedBeatSpeaker, possessiveBeatPronoun, previousAddressee } from './beats'
 import { applyConversation, applySelfIntroductions } from './conversation'
+import { VOICE_SUBJECT, structuralPronounTag, structuralTagSpeaker } from './structural'
 // no store imports, no editor types — so it unit-tests like segmentation.ts.
 //
 // Input is the full chapter's sentences (collectSentences output: text plus
@@ -75,7 +76,7 @@ const TAG_VERBS = new Set([
   'pressed', 'countered', 'blurted', 'stammered', 'sighed', 'laughed', 'spoke',
 ])
 
-type Pronoun = 'he' | 'she' | 'they'
+export type Pronoun = 'he' | 'she' | 'they'
 
 // A sentence at most this many unquoted non-space characters is pure
 // dialogue; more unquoted text makes it "mixed" (quote plus tag/narration).
@@ -316,44 +317,6 @@ function evidenceEmpty(evidence: GenderEvidence | undefined): boolean {
 }
 
 // Finds "<Name> said" / "said <Name>" in unquoted text; returns the speaker.
-// Structural tag recognition (sync with Go structuralTagSpeaker): a quote
-// closing on a comma followed by a leading name and a predicate is a tag
-// whatever the verb, and a possessive voice subject is an utterance by
-// grammar — a voice can only speak.
-const COMMA_CLOSE = /,\s*[”"']$/
-const PREDICATE_AFTER = /^\s+\p{Ll}/u
-const VOICE_SUBJECT = /^[’']s\s+voice\b/
-const PRONOUN_PREDICATE = /^(he|she|they)\s+\p{Ll}/u
-
-function structuralTagSpeaker(
-  text: string,
-  quotedRanges: Array<[number, number]>,
-  matchers: Matcher[],
-): SpeakerKey | null {
-  for (const [start, end] of quotedRanges) {
-    if (start < 0 || end > text.length || end <= start) continue
-    const quoted = text.slice(start, end)
-    const after = text.slice(end).replace(/^[ \t]+/, '')
-    const hits = findRosterHits(after, matchers)
-    if (hits.length === 0 || hits[0].index !== 0) continue
-    const rest = after.slice(hits[0].length)
-    if (VOICE_SUBJECT.test(rest)) return hits[0].key
-    if (COMMA_CLOSE.test(quoted) && PREDICATE_AFTER.test(rest)) return hits[0].key
-  }
-  return null
-}
-
-function structuralPronounTag(text: string, quotedRanges: Array<[number, number]>): Pronoun | null {
-  for (const [start, end] of quotedRanges) {
-    if (start < 0 || end > text.length || end <= start) continue
-    if (!COMMA_CLOSE.test(text.slice(start, end))) continue
-    const after = text.slice(end).replace(/^[ \t]+/, '')
-    const m = PRONOUN_PREDICATE.exec(after)
-    if (m) return m[1] as Pronoun
-  }
-  return null
-}
-
 function findNamedTag(unquoted: string, matchers: Matcher[]): SpeakerKey | null {
   const hits = findRosterHits(unquoted, matchers)
   for (const hit of hits) {
