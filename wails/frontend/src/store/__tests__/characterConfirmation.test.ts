@@ -21,6 +21,12 @@ describe('writer confirmation', () => {
     expect(updated.analysis?.entity_resolution?.decisions).toEqual([])
   })
 
+  it('keeps the detected name as an alias when a character is renamed', () => {
+    const { book, character } = fixture('accepted')
+    const updated = useStoryBibleStore.getState().updateCharacter(book, { ...character, name: 'Nel' })
+    expect(updated.story_bible?.characters[0]).toMatchObject({ name: 'Nel', aliases: ['Nelwin'] })
+  })
+
   it('records an explicit acceptance so it survives fresh detection', () => {
     const { book, character } = fixture('review')
     const updated = useStoryBibleStore.getState().updateCharacter(book, { ...character, detection_status: 'accepted' })

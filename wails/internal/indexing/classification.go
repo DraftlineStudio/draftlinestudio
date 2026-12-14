@@ -35,23 +35,40 @@ func ApplyEntityDecisions(entities []types.EntityRecord, decisions []types.Entit
 			continue
 		}
 
-		matched := -1
-		ambiguous := false
-		for i, entity := range entities {
-			entityNames := normalizedNameSet(append([]string{entity.Canonical}, entity.Aliases...))
-			if !nameSetsIntersect(ruleNames, entityNames) {
-				continue
-			}
-			if matched != -1 {
-				ambiguous = true
-				break
-			}
-			matched = i
-		}
-		if matched != -1 && !ambiguous {
+		if matched := decidedEntity(entities, decision, ruleNames); matched != -1 {
 			entities[matched].DetectionStatus = decision.Status
 		}
 	}
+}
+
+// decidedEntity finds the one entity a decision is about, or -1 when that is unclear.
+func decidedEntity(entities []types.EntityRecord, decision types.EntityDecision, ruleNames map[string]bool) int {
+	primary := normalizedName(decision.Names[0])
+	exact, exactMatches := -1, 0
+	matched, matches := -1, 0
+	for i, entity := range entities {
+		canonical := normalizedName(entity.Canonical)
+		if primary != "" && canonical == primary {
+			exact = i
+			exactMatches++
+		}
+		// A rejected duplicate may share an alias with a real character, so aliases never spread a rejection.
+		applies := ruleNames[canonical]
+		if !applies && decision.Status == "accepted" {
+			applies = nameSetsIntersect(ruleNames, normalizedNameSet(entity.Aliases))
+		}
+		if applies {
+			matched = i
+			matches++
+		}
+	}
+	if exactMatches == 1 {
+		return exact
+	}
+	if matches != 1 {
+		return -1
+	}
+	return matched
 }
 
 func normalizedNameSet(names []string) map[string]bool {

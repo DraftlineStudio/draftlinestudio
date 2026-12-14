@@ -31,7 +31,7 @@ Needs Review remains an analysis and curation surface, not a source of sidebar f
 
 Archive format 2.1 stores derived analysis in `analysis.json` separately from `story_bible.json`. Entity mentions, evidence, relationships, events, merge rules, and split rules therefore survive close/reopen. A legacy archive with `is_indexed=true` but no analysis is marked for re-detection instead of presenting stale controls.
 
-Analysis is rebuildable. Author-curated roles, descriptions, appearance, personality, motivation, notes, and confirmed/rejected character decisions are preserved when a re-detected entity matches uniquely by name or alias.
+Analysis is rebuildable. Author-curated roles, descriptions, appearance, personality, motivation, notes, and confirmed/rejected character decisions are preserved across re-detection. Each profile follows its character by display name first, then by alias. A profile with no clear match stays in the codex as its own entry with no mentions, and returns to its character when the name is detected again.
 
 ## Evaluation Corpus
 

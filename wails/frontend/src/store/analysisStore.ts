@@ -2,6 +2,7 @@ import { create } from 'zustand'
 import { AnalyzeBook } from '../../wailsjs/go/main/App'
 import { useBookStore } from './bookStore'
 import { useAppStore } from './appStore'
+import { graftAnalysis, isSameBook } from './analysisGraft'
 import type { BookData } from '../types/draftline'
 
 export type AnalysisState = 'idle' | 'stale' | 'running' | 'current' | 'error'
@@ -91,16 +92,14 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
     const before = useBookStore.getState()
     if (!before.book) return
     const revision = before.analysisRevision
-    const bookIdentity = `${before.book.file_path || ''}\u0000${before.book.metadata.created || ''}`
     set({
       state: 'running', progress: 1, message: 'Preparing manuscript analysis', error: '',
       modules: { characters: 'running', plot: 'stale', prose: 'stale' },
     })
     try {
       const result = await AnalyzeBook(before.book as any)
-      const after = useBookStore.getState()
-      const currentIdentity = after.book ? `${after.book.file_path || ''}\u0000${after.book.metadata.created || ''}` : ''
-      if (currentIdentity !== bookIdentity || !after.book) {
+      const latest = useBookStore.getState()
+      if (!isSameBook(before.book, latest.book)) {
         // A different book was opened mid-run; its analysis belongs to nobody.
         set({
           state: 'stale', progress: 0, message: 'A different book opened during analysis',
@@ -120,18 +119,9 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
         }
         throw new Error(message)
       }
-      // Merge finished analysis into the current book while preserving any prose edits.
-      const fresh = result.book as unknown as BookData
-      const latest = useBookStore.getState()
-      if (!latest.book) return
-      latest.updateBook({
-        ...latest.book,
-        story_bible: fresh.story_bible,
-        analysis: fresh.analysis,
-        is_indexed: fresh.is_indexed,
-        last_indexed: fresh.last_indexed,
-      })
-      if (latest.analysisRevision !== revision) {
+      const graft = graftAnalysis(before.book, latest.book, result.book as unknown as BookData)
+      if (graft.status === 'grafted') latest.updateBook(graft.book)
+      if (graft.status === 'characters-changed' || latest.analysisRevision !== revision) {
         set({
           state: 'stale', progress: 0, message: 'Catching up on edits made during analysis', error: '',
           modules: { characters: 'stale', plot: 'stale', prose: 'stale' },

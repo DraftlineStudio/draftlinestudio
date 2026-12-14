@@ -4,10 +4,11 @@
 // All four hand a book to Go and take a rewritten one back. They share a shape
 // because they share a hazard: the backend returns a whole book, so a result
 // that arrives after the writer has moved on must not be written over what is
-// on screen now. The host owns that decision, along with dirtying and the
-// autosave, exactly as it does for chapter mutations.
+// on screen now. graftAnalysis makes that decision; the host owns dirtying and
+// the autosave, exactly as it does for chapter mutations.
 
 import { IndexBook, MergeEntities, SplitEntity } from '../../wailsjs/go/main/App'
+import { graftAnalysis } from './analysisGraft'
 import type { BookData } from '../types/draftline'
 
 export interface CharacterIndexActions {
@@ -27,6 +28,16 @@ export interface CharacterIndexHost {
 }
 
 export function createCharacterIndexActions(host: CharacterIndexHost): CharacterIndexActions {
+  const commitResult = (started: BookData, result: BookData): boolean => {
+    const graft = graftAnalysis(started, host.getBook(), result)
+    if (graft.status === 'grafted') {
+      host.commit(graft.book, { prose: true })
+      return true
+    }
+    if (graft.status === 'characters-changed') host.setStatus('Characters changed while this was running. Please try again.')
+    return false
+  }
+
   // Merge and split differ only in the call they make and the words they use.
   const reconcile = async (
     run: (book: BookData) => Promise<{ success: boolean; book?: unknown; error?: string }>,
@@ -39,7 +50,7 @@ export function createCharacterIndexActions(host: CharacterIndexHost): Character
     try {
       const result = await run(book)
       if (result.success && result.book) {
-        host.commit(result.book as BookData, { prose: true })
+        if (!commitResult(book, result.book as BookData)) return false
         host.setStatus(done)
         host.autosave()
         return true
@@ -61,8 +72,9 @@ export function createCharacterIndexActions(host: CharacterIndexHost): Character
       try {
         const result = await IndexBook(book as any)
         if (result.success && result.book) {
-          host.commit(result.book as unknown as BookData, { prose: true })
+          const committed = commitResult(book, result.book as unknown as BookData)
           host.setIndexing(false)
+          if (!committed) return
           host.setStatus(`Found ${result.characters_found} characters (${result.new_characters} new)`)
           host.autosave()
         } else {

@@ -234,6 +234,102 @@ describe('background analysis revision safety', () => {
     expect(store().book?.analysis?.story?.content_hash).toBe('old')
     expect(analysisStoreMod.useAnalysisStore.getState().state).toBe('stale')
   })
+
+  const character = (overrides = {}) => ({
+    id: 'entity-1', name: 'Orsa', role: 'minor', description: '', appearance: '', personality: '',
+    motivation: '', notes: '', is_auto_detected: true, detection_status: 'accepted', ...overrides,
+  })
+  const castBook = () => makeBook({
+    story_bible: { characters: [character()], plot_notes: '', timeline: '' },
+    analysis: { entity_resolution: { entities: [], decisions: [], merge_rules: [] } } as unknown as BookData['analysis'],
+  })
+  const detectedCopy = () => JSON.parse(JSON.stringify(castBook())) as BookData
+
+  it('keeps a profile edited during analysis and runs again with it', async () => {
+    const inFlight = deferred<{ success: boolean; book: BookData }>()
+    mocks.AnalyzeBook
+      .mockImplementationOnce(() => inFlight.promise)
+      .mockImplementationOnce(async (book: BookData) => ({ success: true, book: JSON.parse(JSON.stringify(book)) }))
+    bookStoreMod.useBookStore.setState({ book: castBook(), analysisRevision: 0 })
+    const { useAnalysisStore } = await import('../analysisStore')
+
+    const run = useAnalysisStore.getState().run()
+    await flushMicrotasks()
+    store().updateCharacter(character({ role: 'protagonist', notes: 'kept' }))
+    inFlight.resolve({ success: true, book: detectedCopy() })
+    await run
+
+    expect(store().book?.story_bible?.characters[0]).toMatchObject({ role: 'protagonist', notes: 'kept' })
+    expect(useAnalysisStore.getState().state).toBe('stale')
+
+    await vi.advanceTimersByTimeAsync(5_000)
+    expect(mocks.AnalyzeBook.mock.calls[1][0].story_bible.characters[0].notes).toBe('kept')
+    expect(store().book?.story_bible?.characters[0].notes).toBe('kept')
+    expect(useAnalysisStore.getState().state).toBe('current')
+  })
+
+  it('keeps a not-a-character decision made during analysis', async () => {
+    const inFlight = deferred<{ success: boolean; book: BookData }>()
+    mocks.AnalyzeBook.mockImplementationOnce(() => inFlight.promise)
+    bookStoreMod.useBookStore.setState({ book: castBook(), analysisRevision: 0 })
+    const { useAnalysisStore } = await import('../analysisStore')
+
+    const run = useAnalysisStore.getState().run()
+    await flushMicrotasks()
+    store().deleteCharacter('entity-1')
+    inFlight.resolve({ success: true, book: detectedCopy() })
+    await run
+
+    expect(store().book?.story_bible?.characters).toEqual([])
+    expect(store().book?.analysis?.entity_resolution?.decisions).toEqual([{ names: ['Orsa'], status: 'rejected' }])
+  })
+
+  it('reports a failed analysis that returned no book', async () => {
+    mocks.AnalyzeBook.mockResolvedValueOnce({ success: false, error: 'boom' })
+    bookStoreMod.useBookStore.setState({ book: castBook(), analysisRevision: 0 })
+    const { useAnalysisStore } = await import('../analysisStore')
+    await useAnalysisStore.getState().run()
+    expect(useAnalysisStore.getState()).toMatchObject({ state: 'error', error: 'boom' })
+  })
+
+  it('keeps style decisions made during analysis alongside the new findings', async () => {
+    const inFlight = deferred<{ success: boolean; book: BookData }>()
+    mocks.AnalyzeBook.mockImplementationOnce(() => inFlight.promise)
+    bookStoreMod.useBookStore.setState({ book: castBook(), analysisRevision: 0 })
+    const { useAnalysisStore } = await import('../analysisStore')
+
+    const run = useAnalysisStore.getState().run()
+    await flushMicrotasks()
+    store().addStyleIgnoredWord('gloam')
+    const analyzed = detectedCopy()
+    analyzed.analysis = { ...analyzed.analysis, style: { engine: 'new' } }
+    inFlight.resolve({ success: true, book: analyzed })
+    await run
+
+    expect(store().book?.analysis?.style).toMatchObject({ engine: 'new', ignored_words: ['gloam'] })
+    expect(useAnalysisStore.getState().state).toBe('current')
+  })
+
+  it('keeps prose and profiles edited while Re-Detect runs', async () => {
+    const result = { success: true, book: detectedCopy(), characters_found: 1, new_characters: 1 }
+    const first = deferred<typeof result>()
+    const second = deferred<typeof result>()
+    mocks.IndexBook.mockImplementationOnce(() => first.promise).mockImplementationOnce(() => second.promise)
+    bookStoreMod.useBookStore.setState({ book: castBook(), currentSection: 'body', currentIndex: 0 })
+
+    const proseRun = store().indexBook()
+    store().updateCurrentContent('<p>newer prose</p>')
+    first.resolve(result)
+    await proseRun
+    expect(store().book?.body[0].content).toBe('<p>newer prose</p>')
+
+    const profileRun = store().indexBook()
+    store().updateCharacter(character({ notes: 'kept' }))
+    second.resolve(result)
+    await profileRun
+    expect(store().book?.story_bible?.characters[0].notes).toBe('kept')
+    expect(store().isIndexing).toBe(false)
+  })
 })
 
 afterEach(() => {

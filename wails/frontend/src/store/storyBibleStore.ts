@@ -29,6 +29,14 @@ function applyCharacterDecision(book: BookData, char: Character, status: 'accept
   }
 }
 
+// Detection finds a renamed character again through the name the manuscript uses.
+function keepDetectedName(previous: Character, char: Character): Character {
+  const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
+  if (!char.is_auto_detected || same(previous.name, char.name)) return char
+  const aliases = char.aliases ?? []
+  return aliases.some(alias => same(alias, previous.name)) ? char : { ...char, aliases: [...aliases, previous.name] }
+}
+
 interface StoryBibleStore {
   // Character highlighting
   highlightedCharacterId: string | null
@@ -55,8 +63,9 @@ export const useStoryBibleStore = create<StoryBibleStore>((set, get) => ({
 
   updateCharacter: (book, char) => {
     const bible: StoryBible = book.story_bible ?? { characters: [], plot_notes: '', timeline: '' }
-    const updated = { ...book, story_bible: { ...bible, characters: bible.characters.map(c => c.id === char.id ? char : c) } }
     const previous = bible.characters.find(candidate => candidate.id === char.id)
+    const next = previous ? keepDetectedName(previous, char) : char
+    const updated = { ...book, story_bible: { ...bible, characters: bible.characters.map(c => c.id === char.id ? next : c) } }
     const confirmed = char.detection_status === 'accepted' && previous?.detection_status !== 'accepted'
     return confirmed ? applyCharacterDecision(updated, char, 'accepted') : updated
   },

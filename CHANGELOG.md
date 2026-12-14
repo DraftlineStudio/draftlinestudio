@@ -2,6 +2,16 @@
 
 All notable changes to Draftline are listed here, newest first.
 
+## [1.1.02828] - 2026-12-14
+
+### Fixed
+- Character roles, descriptions, and notes now stay in place when story analysis runs again.
+- Merging characters with Same as now keeps what was written on both profiles.
+- Character edits, merges, and Not a character choices made while analysis is running are no longer undone when it finishes.
+- Edits made while Re-Detect is running are no longer overwritten.
+- Marking a duplicate as Not a character no longer removes another character who shares one of its names.
+- The chosen narrator now stays with the same character after analysis.
+
 ## [1.1.02827] - 2026-11-28
 
 ### Fixed
