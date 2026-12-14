@@ -11,17 +11,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Getting artwork back out of the project.
-//
-// An author who keeps a copy of their wrap inside the .draftline may one day
-// have only that copy: the original gets moved, renamed, or lost with the
-// machine it was made on. Unticking "keep a copy" would then destroy the
-// artwork, and no amount of wording makes that acceptable.
-//
-// So the project can always hand a stored image back. It is the same act as an
-// export — a save dialog and a file written where the author says — and it is
-// what the Book & Editions screen does before it removes anything it cannot be
-// sure exists elsewhere.
+// Export a stored artwork copy when the original is unavailable.
 
 // ExportStoredArtwork writes one image held in the project to a file the
 // author chooses. member is the archive member's own name, as the record

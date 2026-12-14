@@ -1,13 +1,6 @@
 package main
 
-// The frontend half of the takeover handshake: asking another device for a
-// book, watching for somebody asking this one, and answering.
-//
-// The protocol itself is internal/booklock. What lives here is the part that
-// needs the open project: the watch that raises the request on screen, and the
-// grant, which can only run once the frontend has finished saving. Go does not
-// hold the manuscript — the editor does — so the order is always save in the
-// frontend, then grant here.
+// See docs/backend/book/BOOK.md for cross-device takeover and dispossession.
 
 import (
 	"errors"
@@ -25,9 +18,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// takeoverWatchEvery is how often a holder looks for somebody asking for its
-// book. The heartbeat is minutes because nothing is waiting on it; this is
-// seconds because a writer at another machine is watching a countdown.
+// takeoverWatchEvery controls how often the holder checks for a takeover request.
 const takeoverWatchEvery = 5 * time.Second
 
 // takeoverRequestedEvent carries a request to the frontend, which puts the
@@ -45,8 +36,7 @@ func (a *App) RequestBookTakeover(path string) types.BookTakeoverStatus {
 	}
 	self := a.deviceIdentity()
 	if _, err := booklock.RequestTakeover(path, self, booklock.Inspect(path, self)); err != nil {
-		// A folder that will not take the sidecar cannot carry the request
-		// either. The writer keeps the choices they already had.
+		// A location without sidecar writes cannot carry a takeover request.
 		return types.BookTakeoverStatus{Message: "this folder will not take a handover request: " + err.Error()}
 	}
 	return a.BookTakeoverStatus(path)
@@ -93,10 +83,7 @@ func (a *App) BookTakeoverStatus(path string) types.BookTakeoverStatus {
 		status.Answered = true
 		status.Granted = true
 	default:
-		// Unanswered. Whether this machine may take the book on a timer is not
-		// a matter of waiting long enough: it turns on whether the copy here is
-		// the one the holder last wrote. The holder stamps that into its claim
-		// as soon as it sees the request, without needing anybody to answer.
+		// An unattended takeover requires the last written fingerprint to match the local copy.
 		confirm := booklock.ConfirmedCurrent(path, holder)
 		status.CanTakeOver = confirm.Arrived
 		status.Unverifiable = confirm.Unverifiable
@@ -160,9 +147,7 @@ func (a *App) GrantBookTakeover() types.BookTakeoverResult {
 	if err != nil {
 		return types.BookTakeoverResult{Error: err.Error()}
 	}
-	// The released claim is what the other device is watching for. It goes
-	// after the reply, so the fingerprint is already there when the book
-	// appears to be free.
+	// Publish the reply before releasing the claim so the requester can see the fingerprint.
 	a.releaseDeviceLock()
 	return types.BookTakeoverResult{
 		Granted:       true,
@@ -234,15 +219,7 @@ func (a *App) takeoverToAnnounce(path string) *booklock.Takeover {
 	}
 	a.device.mu.Unlock()
 
-	// Say what this machine has, before anybody is asked anything. If nobody is
-	// sitting here the question goes unanswered and the asking machine takes the
-	// book on a timer — and this stamp is the only thing it can check its own
-	// copy against when it does.
-	//
-	// Retried on every look until it takes. The one thing that stops it is a
-	// sync client holding the book open while it uploads, which is a moment
-	// long, not a state — and a stamp that was tried once and lost that race
-	// would leave the asking machine waiting for something that is never coming.
+	// Report the holder’s fingerprint before waiting for a response.
 	if !stamped {
 		if err := held.StampClaim(path); err != nil {
 			log.Printf("could not record what this machine has of the book (will retry): %v", err)
@@ -367,17 +344,12 @@ func (a *App) claimTakenElsewhere(path string) *booklock.Holder {
 		return nil
 	}
 
-	// Give the claim up locally. Release will not delete the sidecar now that
-	// it belongs to another session, so this stops the heartbeat without
-	// touching the book the other device is holding.
+	// Stop the local heartbeat while preserving the other session’s claim.
 	a.releaseDeviceLock()
 	return holder
 }
 
-// dispossessionLooks is how many consecutive looks must agree before a book is
-// taken off the screen. At takeoverWatchEvery that is ten seconds of a claim
-// steadily naming somebody else, which a sync client's half-written file will
-// not survive.
+// dispossessionLooks is the number of consecutive observations that must agree before reporting a lost claim.
 const dispossessionLooks = 2
 
 func dispossessedMessage(holder *booklock.Holder) string {

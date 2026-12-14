@@ -18,8 +18,7 @@ import (
 // SchemaVersion is the manifest schema this host reads.
 const SchemaVersion = 1
 
-// APIVersion is the host API version this build exposes to plugins. A plugin
-// declaring a different api_version is listed but never activated.
+// APIVersion identifies the host API version accepted for plugin activation.
 const APIVersion = 1
 
 // Manifest is a plugin's manifest.json. Every capability a plugin has is

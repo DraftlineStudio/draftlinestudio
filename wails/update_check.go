@@ -27,19 +27,7 @@ import (
 	wailsruntime "github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Where Draftline asks what the newest release is.
-//
-// The feed is served from draftline.ink rather than read straight off the
-// forge, so the repository can be renamed or moved without stranding every
-// copy already installed: an application in the wild only learns a new address
-// by updating, and it only updates by being told there is an update. One
-// address we control breaks that circle.
-//
-// It also sidesteps the forge's unauthenticated rate limit, which is per IP
-// and low enough that an office or a campus can exhaust it between them.
-//
-// Draftline knows no other address. Where the releases actually live is the
-// feed's business, and changing it does not need a new build.
+// Fetch release metadata from draftline.ink so hosting changes do not require an app update.
 const (
 	updateFeedURL = "https://draftline.ink/api/update.php"
 	// A release asset larger than this is not a Draftline package.
@@ -123,10 +111,7 @@ func versionNewer(candidate, current string) bool {
 	return false
 }
 
-// platformAssetSuffix names the release asset for this build's platform,
-// matching the packaging workflow's naming exactly. On Linux the asset
-// depends on how this copy was installed (see update_linux.go); an unknown
-// install kind gets no asset, so a source build is never handed a package.
+// platformAssetSuffix matches the release package to the platform and Linux install kind from installKind.
 func platformAssetSuffix(goos, goarch, linuxKind string) string {
 	switch goos {
 	case "windows":

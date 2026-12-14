@@ -478,10 +478,7 @@ export const useReadAloudStore = create<ReadAloudStore>((set, get) => {
         clearHighlight()
       },
     })
-    // A chapter switch remounts the editor; playback positions belong to the
-    // old document, so stop cleanly (highlights die with the old view).
-    // Subscribed once per app lifetime — re-subscribing on every controller
-    // rebuild (enable/disable cycles) would accumulate listeners.
+    // Stop playback when switching away from the editor document that owns its positions.
     if (!editorWatcherBound) {
       editorWatcherBound = true
       let lastEditor = useEditorStore.getState().editorRef

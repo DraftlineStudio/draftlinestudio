@@ -28,11 +28,7 @@ const (
 	maxHistoryTotal      = 1000
 )
 
-// preservedArchivePrefixes lists the archive members a save carries over from
-// the book it is saving. Every save rebuilds the .draftline from scratch, so a
-// member under no prefix in this list is destroyed by the next autosave, five
-// seconds after the next keystroke. Anything written into the archive that the
-// app does not rebuild from BookData belongs here.
+// preservedArchivePrefixes lists the members carried forward when the archive is rebuilt.
 var preservedArchivePrefixes = []string{historyPrefix, editionsPrefix}
 
 // preservedPrefixesExcept returns the passthrough list without one prefix, for

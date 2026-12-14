@@ -138,7 +138,7 @@ func (a *App) SaveBook(b types.BookData) types.SaveResult {
 }
 
 func (a *App) writeBook(b types.BookData, path string) types.SaveResult {
-    result := book.Write(path, b, AppVersion)
+    result := book.Write(path, path, b, AppVersion)
     if result.Success {
         a.currentFile = path
     }
@@ -161,7 +161,7 @@ Automatic backup creation before saves. Keeps last 5 backups per file.
 Multi-format export: EPUB, DOCX, PDF, and print-ready PDF.
 
 ### [ai/](../ai/AI-REWRITING.md)
-AI prompt building and response parsing. Since 0.16.02468 the HTTP provider transport lives in `ai/providers` (`Request` carries the resolved model, API key, settings, and an `Emit` closure, so the package never imports the Wails runtime). The Claude Code / Codex CLI drivers stay in app.go alongside setup.go's exec helpers; their pure helpers (arg building, prompt-safe failure messages) are in `ai/providers/cli.go`.
+AI prompt building and response parsing. Since 0.16.02468 the HTTP provider transport lives in `ai/providers` (`Request` carries the resolved model, API key, settings, and an `Emit` closure, so the package never imports the Wails runtime). Claude Code and Codex CLI execution live in `claudedriver.go` and `codexdriver.go`; their pure helpers (arg building, prompt-safe failure messages) are in `ai/providers/cli.go`.
 
 ### [indexing/](indexing/INDEXING.md)
 Character name detection, attribute extraction, relationships, story metrics,

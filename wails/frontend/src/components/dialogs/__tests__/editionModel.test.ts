@@ -341,11 +341,6 @@ describe('the publication date hint', () => {
   })
 })
 
-// Adding a format used to mean picking from a dropdown that already said
-// eBook. Miss it and you got an ebook; change the Format field to Paperback
-// afterwards and the record stayed an ebook underneath, showing ebook
-// settings and exporting as one. The word is the choice now, and the kind
-// follows it.
 describe('the format word decides what kind of record it is', () => {
   it('reads each word as the kind of thing it names', () => {
     expect(kindForFormat('eBook')).toBe('ebook')

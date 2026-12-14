@@ -585,15 +585,6 @@ describe('a book that may be open on another device', () => {
   })
 })
 
-// Typing, then switching chapters before the editor's 150ms debounce fired,
-// used to throw the pending edit away on two separate paths: the timer
-// checked whether the chapter had moved and dropped the edit if it had, and
-// the chapter-change effect cleared it outright. The words never reached the
-// book, never set isDirty, and were gone from the editor the moment it
-// re-seeded from the new chapter.
-//
-// The edit belongs to the chapter it was typed into. updateChapterContent is
-// how it gets there, and it is what the editor's flush calls.
 describe('an edit in hand when the chapter changes', () => {
   it('writes to the chapter it was typed into, not the one now selected', () => {
     const book = makeBook({

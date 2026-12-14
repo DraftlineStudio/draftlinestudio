@@ -24,8 +24,8 @@ take up corrected details, and it takes up the new text with them.
 Code: `wails/internal/book/snapshot.go` (build, decode, retention),
 `wails/snapshot.go` (the cache, the freeze binding, the export resolution),
 `wails/internal/types/snapshot.go` (the record),
-`wails/frontend/src/components/dialogs/SnapshotCard.tsx` and `snapshotModel.ts`
-(the panel and the transforms).
+`BookInfoDialog.tsx`, `ReleaseSnapshotDialog.tsx`, and `snapshotModel.ts`
+(the edition UI, release dialog, and state transforms).
 
 ## Where the bytes are
 
@@ -46,6 +46,8 @@ compressed already. `archiveWriter.addAsset` decides by what the member holds,
 not by which code path handed it over. `index.json` inside a snapshot folder carries its
 own version and is refused by `requireArchiveVersion` if a later Draftline
 wrote it — the same hard gate `planner.json` and `editions/index.json` apply.
+
+The archive writer claims the edition index before copying preserved members. This prevents the old index from winning and gives the passthrough step the live edition and snapshot sets it needs for pruning.
 
 ## Content addressing
 

@@ -75,10 +75,7 @@ type AppSettings struct {
 	// AIProviders are endpoints the writer configured themselves. Anything
 	// beyond Claude and OpenAI is reached this way rather than being built in.
 	AIProviders []AIProvider `json:"ai_providers,omitempty"`
-	// AIAPIKey is legacy: keys now live in the OS keyring. The tag is kept
-	// (with omitempty) so old settings.json files can still be read and
-	// migrated; it is never returned to the frontend or written back once the
-	// keyring holds the key.
+	// AIAPIKey reads legacy settings for migration into the OS keyring.
 	AIAPIKey string `json:"ai_api_key,omitempty"`
 	// HasAPIKey tells the frontend whether a key is stored, without exposing it.
 	HasAPIKey bool `json:"has_api_key"`

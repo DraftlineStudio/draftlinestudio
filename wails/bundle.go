@@ -12,28 +12,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// Exporting an edition.
-//
-// A reading copy or a from-scratch export is a file, and Draftline writes it
-// the way it always has: one save dialog, one file. An edition is not a file.
-// It is several objects that go out together — a paperback interior and the
-// wrap that prints around it, an ebook and the cover a storefront shows, a
-// script and the art it opens on — and the whole point of registering it is
-// that those objects belong to each other.
-//
-// So one edition export is one archive, laid out so nothing has to be gathered
-// afterwards:
-//
-//	Wide Water — First edition.zip
-//	└── Wide Water — First edition/
-//	    ├── Paperback/
-//	    ├── Hardcover/
-//	    ├── eBook/
-//	    └── Audiobook/
-//
-// Every interior is rendered before anything is written, and the archive is
-// built beside its destination and renamed into place, so a failure half way
-// through leaves no half-published bundle behind.
+// See docs/backend/export/EXPORT.md for the edition bundle contract.
 
 // ExportEditionBundle writes one edition as a publication-ready archive.
 func (a *App) ExportEditionBundle(b types.BookData, request types.BundleRequest) (result types.ExportResult) {

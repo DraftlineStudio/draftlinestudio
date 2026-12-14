@@ -5,9 +5,7 @@ import (
 	"unicode"
 )
 
-// Phase A of attribution: reading each sentence's quotation structure.
-// Ported from scanQuotes in frontend/src/services/readaloud/attribution.ts;
-// keep the two ports in step.
+// Keep this quotation scanner aligned with scanQuotes in frontend/src/services/readaloud/attribution.ts.
 
 // A sentence at most this many unquoted non-space characters is pure
 // dialogue; more unquoted text makes it "mixed" (quote plus tag/narration).

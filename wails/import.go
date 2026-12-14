@@ -49,8 +49,7 @@ func safeImport(kind string, fn func() types.ImportResult) (res types.ImportResu
 	return fn()
 }
 
-// maxSpineDocBytes caps a single spine document's raw size. Anything larger is
-// not a text chapter and would stall the sanitizer and the JSON bridge.
+// maxSpineDocBytes caps the raw size of each spine document before sanitizing it.
 const maxSpineDocBytes = 8 << 20
 
 // ImportEPUB parses an EPUB file and converts it to types.BookData
@@ -104,8 +103,7 @@ func (a *App) importEPUB(path string) types.ImportResult {
 			continue
 		}
 
-		// Only real chapter documents. A contains-check let image/svg+xml
-		// covers and other XML resources through as garbage chapters.
+		// Accept chapter document media types so SVG covers and other XML stay out of the text.
 		if !isImportableSpineType(item.MediaType) {
 			continue
 		}
@@ -144,9 +142,7 @@ func (a *App) importEPUB(path string) types.ImportResult {
 			continue
 		}
 
-		// EPUBs commonly repeat the book title in every spine item's <title>;
-		// that is not a chapter name. Untitled sections are named after
-		// routing (type label or "Chapter N").
+		// Route untitled sections before naming them because EPUB title elements often repeat the book title.
 		if bookTitle := strings.TrimSpace(metadata.Title); bookTitle != "" &&
 			strings.EqualFold(strings.TrimSpace(title), bookTitle) {
 			title = ""
@@ -246,10 +242,7 @@ func (a *App) importEPUB(path string) types.ImportResult {
 		book.Metadata.Title = strings.TrimSuffix(filepath.Base(path), ".epub")
 	}
 
-	// The imported book is a NEW, unsaved project. Let go of the one that was
-	// open so Save cannot silently overwrite it — Ctrl+S on an imported book
-	// must go through Save As — and so its unsaved cover art does not ride
-	// into the imported book's first save.
+	// Clear the open project so saving imported content asks for a new destination.
 	a.leaveOpenProject()
 
 	return types.ImportResult{Success: true, Book: book, Warnings: warnings}

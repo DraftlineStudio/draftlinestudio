@@ -10,13 +10,7 @@ import (
 	"draftline/internal/plotwalk"
 )
 
-// Phase 1 of the character pipeline: mention extraction.
-//
-// A single greedy scan over stripped chapter text produces immutable mention
-// spans. A run of adjacent capitalized name words is ONE mention, never two.
-// Leading honorifics (Dr., Det.) stay inside the raw span — entity resolution
-// strips them into metadata. Trailing credentials (CPD) never enter a run
-// because all-caps tokens are not name words and punctuation breaks runs.
+// See docs/architecture/CHARACTER-DETECTION.md for mention span admission rules.
 
 // wordSpan is a scanned token with its position in the source text.
 type wordSpan struct {

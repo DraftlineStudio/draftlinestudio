@@ -1,7 +1,7 @@
 # File Associations (cross-platform)
 
 Draftline claims `.draftline` as its own document type and appears in
-"Open with" for `.epub`/`.docx` (routed to the importers). `.storiverse` is registered as its own type (`Draftline.Universe`, slate-gray icon) for visual identity only — double-clicking one shows a native "support coming in a later version — update to open" dialog until Storiverse ships. `.pdf` is deliberately unregistered: there is no PDF importer.
+"Open with" for `.epub`/`.docx` (routed to the importers). `.storiverse` is registered as its own type (`Draftline.Universe`, separate document icon) for visual identity only — double-clicking one shows a native "support coming in a later version — update to open" dialog until Storiverse ships. `.pdf` is deliberately unregistered: there is no PDF importer.
 
 ## Runtime plumbing (shared, 0.16.02477)
 
@@ -33,8 +33,9 @@ never silently discard unsaved work.
 startup path, under **HKCU\Software\Classes** (per-user, no admin, works for
 the portable exe):
 
-- `Draftline.Project` ProgID (name, icon from the exe, open command) and
+- `Draftline.Project` ProgID (name, extracted embedded document icon, and open command) and
   `.draftline` → that ProgID.
+- `Draftline.Universe` ProgID and `.storiverse` use the separate embedded universe icon.
 - `Applications\draftline.exe` with `SupportedTypes` `.draftline`/`.epub`/
   `.docx` — this adds the "Open with → Draftline" entry **without** touching
   the user's default epub/docx handlers.
@@ -42,8 +43,8 @@ the portable exe):
 Guards: registration is skipped unless the executable is literally
 `draftline.exe`, so `wails dev` (draftline-dev.exe) can never point
 associations at a dev build. A moved exe heals itself on next launch.
-To remove: delete `HKCU\Software\Classes\Draftline.Project`, `.draftline`,
-and `Applications\draftline.exe`. Explorer may need a restart to refresh
+To remove: delete `HKCU\Software\Classes\Draftline.Project`, `Draftline.Universe`,
+`.draftline`, `.storiverse`, and `Applications\draftline.exe`. Explorer may need a restart to refresh
 icons.
 
 ## macOS (packaging asset)
@@ -56,8 +57,8 @@ into place; the `OnFileOpen` runtime hook is already wired.
 
 ## Linux (packaging assets)
 
-`build/linux/draftline.desktop` (with `MimeType=` for all three formats) and
-`draftline-mime.xml` (defines `application/x-draftline`). Install:
+`build/linux/draftline.desktop` (with `MimeType=` for all four formats) and
+`draftline-mime.xml` (defines the project and universe MIME types). Install:
 
 ```sh
 cp build/linux/draftline-mime.xml ~/.local/share/mime/packages/

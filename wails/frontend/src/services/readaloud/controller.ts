@@ -110,9 +110,7 @@ export class ReadAloudController {
     this.startBufferUnits = Math.max(1, options.startBufferUnits ?? START_BUFFER_UNITS)
   }
 
-  // autoplay=false prepares: the producer pre-fills the buffer from
-  // startIndex but nothing becomes audible until beginPlayback(). Used to
-  // warm the pipeline the moment the player opens, before play is pressed.
+  // With autoplay disabled, prefill from the start index and wait for beginPlayback before producing sound.
   start(sentences: string[], startIndex: number, voice: string, speed: number, autoplay = true, voiceOverrides: (string | null)[] | null = null): void {
     this.reset()
     if (!sentences.length) {
@@ -416,10 +414,7 @@ export class ReadAloudController {
   // After a voice/speed change: keep what is audible, rebuild the lookahead.
   private reprimeLookahead(): void {
     if (this.status === 'idle') {
-      // A prepared (autoplay=false) queue sits at status idle but owns cached
-      // audio and in-flight requests in the OLD voice/speed. Silently re-fill
-      // the buffer with the new parameters so arming it never plays stale
-      // chunks.
+      // Regenerate prepared audio when the voice or speed changes.
       if (this.preparedStart === null) return
       this.cache.clear()
       this.cancelPending()

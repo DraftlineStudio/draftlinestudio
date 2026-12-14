@@ -33,8 +33,12 @@ contents:
     dst: /usr/share/applications/draftline.desktop
   - src: wails/build/linux/draftline-mime.xml
     dst: /usr/share/mime/packages/draftline-mime.xml
-  - src: wails/build/appicon.png
+  - src: wails/build/linux/draftline.png
     dst: /usr/share/icons/hicolor/512x512/apps/draftline.png
+  - src: wails/build/linux/application-x-draftline.png
+    dst: /usr/share/icons/hicolor/256x256/mimetypes/application-x-draftline.png
+  - src: wails/build/linux/application-x-storiverse.png
+    dst: /usr/share/icons/hicolor/256x256/mimetypes/application-x-storiverse.png
 
 scripts:
   postinstall: wails/build/linux/postinstall.sh

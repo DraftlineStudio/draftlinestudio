@@ -302,9 +302,7 @@ func Open(archivePath string, opts Options) (*Tree, State, error) {
 	tree := &Tree{dir: dir, archive: abs, bookID: bookID}
 
 	previous, hasPrevious := readSession(dir)
-	// A book that has simply moved — dragged into a synced folder, renamed —
-	// is the same book with the same contents, and its working copy comes with
-	// it. Only the contents changing matters, which is what the hash answers.
+	// Reuse the working copy when an archive moves without changing its contents.
 	archiveChanged := hasPrevious && previous.ArchiveHash != hash
 
 	state := StateExtracted

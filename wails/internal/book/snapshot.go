@@ -1,32 +1,6 @@
 package book
 
-// Freezing a manuscript.
-//
-// A snapshot is the book as it stood at one moment, filed in the archive under
-// the hash of its own contents:
-//
-//	editions/snapshots/<sha256>/index.json      order, titles, metadata
-//	editions/snapshots/<sha256>/copyright.html  the author's own copyright page
-//	editions/snapshots/<sha256>/000.html        section text, in manuscript order
-//
-// Content addressing is the whole reason the same text exported as a paperback
-// and as an ebook is stored once: both format records name the same folder.
-// Per-edition folders could not do that, and a sixty-section novel frozen for
-// six formats is three hundred and sixty archive members that did not need to
-// exist.
-//
-// The hash is taken over the ordered content and nothing else. In particular
-// it is not taken over the moment of freezing, or over the metadata's Modified
-// stamp, which is a fact about the last save and not about the text: if it
-// counted, exporting twice in one afternoon would freeze two copies of an
-// identical book.
-//
-// The members are written through the byte path from 02645 and survive a save
-// by the editions/ prefix in preservedArchivePrefixes. They are deflated: a
-// frozen manuscript is HTML, it packs to about a fifth of its size, and the
-// same book is already in the file at that size under body/. Cover art, which
-// comes through the same path, is not, because a JPEG is compressed already —
-// addAsset is where that decision is made and why.
+// See docs/backend/book/EDITION-SNAPSHOTS.md for the frozen manuscript layout and lifecycle.
 
 import (
 	"archive/zip"

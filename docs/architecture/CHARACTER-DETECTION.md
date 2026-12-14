@@ -49,3 +49,7 @@ Track at minimum:
 - Runtime and peak memory
 
 The current regression suite covers publishing-page contamination, headings, multi-chapter EPUB spine files, invented names, common-word bridges, bare-word fuzzy collisions, malformed canonical names, and curation persistence.
+
+## Mention spans
+
+The scanner treats an adjacent run of name words in stripped chapter text as one immutable span. A leading honorific stays in the raw span for the resolver to record separately. Punctuation breaks name runs, and trailing all-caps credentials are excluded.

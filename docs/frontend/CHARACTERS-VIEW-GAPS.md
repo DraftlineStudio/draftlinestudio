@@ -6,7 +6,7 @@ The Characters workspace (0.16.02394–02396) implements the "Hybrid: swimlanes 
 
 **Design:** the Mentions section shows full-sentence manuscript excerpts in Merriweather italic.
 **Reality:** `MentionRecord` carries only the mention text itself (`text`), `chapter`, `char_offset`, and a `sentence_id` — but the sentence store the ID points into is never persisted to the frontend.
-**Current behavior:** the pane derives context client-side — it re-strips the chapter HTML, locates the mention text near its recorded offset, and slices ~90 chars to word boundaries (`mentionExcerpt` in `CharactersView.tsx`). Works well in practice but is a heuristic: the offset is treated as a hint, and an unlocatable mention falls back to the bare mention text.
+**Current behavior:** the pane derives context client-side — it re-strips the chapter HTML, locates the mention text near its recorded offset, and slices ~90 chars to word boundaries (`mentionExcerpt` in `components/characters/DetailPane.tsx`). This frontend heuristic supplies display context, while the jump still opens the chapter. In the excerpt lookup, the offset is treated as a hint, and an unlocatable mention falls back to the bare mention text.
 **Proper fix:** have `IndexBook` return the sentence text per mention (the Go pipeline already segments sentences — `sentence_id` proves it), and render that verbatim. Backend change + type change in `entities.go` / `draftline.ts`.
 
 ## 2. Precise jump-to-mention (frontend, non-trivial)

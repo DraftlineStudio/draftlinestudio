@@ -67,13 +67,13 @@ This is the key document for understanding how Draftline's AI features work unde
 User triggers rewrite
        |
        v
-Frontend: bookStore.rewriteSelection()
+Frontend: AI Studio rewrite handler
        |
        v
-Wails: RewriteText(html, mode, styleOpts)
+Wails: RewriteText(html, mode, styleOptionsJson, providerMode)
        |
        v
-Go: buildSystemPrompt()
+Go: ai.BuildSystemPrompt()
     - Base prompt for mode
     - Style mixer instructions
     - Banned words list
@@ -81,8 +81,8 @@ Go: buildSystemPrompt()
     - Prose guide (if configured)
        |
        v
-Go: callProvider()
-    - Dedicated Claude Code CLI subprocess, OR
+Go: dispatchAIWithMode()
+    - Dedicated Claude Code or Codex CLI subprocess, OR
     - Direct API call (Anthropic/OpenAI/etc)
        |
        v
@@ -95,9 +95,13 @@ Frontend: Accumulate result, show diff
 User: Accept/reject changes
 ```
 
+The fourth argument selects the provider route for the active task. See the [Architecture Overview](../architecture/OVERVIEW.md#ai-rewrite-flow) for the shared call flow.
+
 ### Claude Code process isolation
 
 Claude Code requests run outside the Wails host in a dedicated child process. This keeps generation work from blocking the editor and isolates CLI failures from the main application flow.
+
+The Claude subprocess uses an isolated home with credentials and an empty MCP configuration to avoid starting the writer’s configured servers. Draftline sends manuscript-derived prompts over stdin to keep them out of process arguments.
 
 On Windows, Draftline resolves the installed Claude Code package and prefers its native `bin/claude.exe`. Older releases are launched through `node.exe` and the package's `cli.js` entry point. The `claude.cmd` shim is only a last-resort fallback; bypassing it prevents paths containing spaces from producing `not recognized as an internal or external command` errors.
 

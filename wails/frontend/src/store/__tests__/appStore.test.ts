@@ -1,15 +1,3 @@
-// Regression test for the settings save pipeline (audit finding Fable M2:
-// serialize-savesettings).
-//
-// saveSettings used to fire SaveSettings(next) with no serialization. Two rapid
-// callers (e.g. sidebar width + lane view) could land out of order on the Go
-// side, so the later-completing backend write would overwrite the other's field
-// — a lost update. Fixed by merging into in-memory state synchronously and
-// chaining every backend write through a module-scoped saveChain, snapshotting
-// the newest merged state inside each chained write.
-//
-// Environment: plain node, no jsdom. Only the generated Wails binding module is
-// mocked.
 
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 
@@ -106,9 +94,6 @@ describe('analysis CPU profile migration', () => {
   })
 })
 
-// A settings write that fails on the Go side used to be caught, logged to the
-// console, and resolved as though it had worked. The screen kept showing the
-// new value and the writer found out at the next launch, when it was gone.
 describe('a settings write that fails says so', () => {
   it('reports the failure to the writer and to the caller', async () => {
     mocks.SaveSettings.mockRejectedValueOnce(new Error('disk is full'))

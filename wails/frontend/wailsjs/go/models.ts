@@ -300,6 +300,8 @@ export namespace types {
 	    qualifier?: string;
 	    confidence: number;
 	    producer?: string;
+	    rule?: string;
+	    evidence?: string[];
 	
 	    static createFrom(source: any = {}) {
 	        return new Fact(source);
@@ -322,6 +324,8 @@ export namespace types {
 	        this.qualifier = source["qualifier"];
 	        this.confidence = source["confidence"];
 	        this.producer = source["producer"];
+	        this.rule = source["rule"];
+	        this.evidence = source["evidence"];
 	    }
 	}
 	export class PlotwalkData {

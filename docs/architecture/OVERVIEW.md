@@ -86,14 +86,14 @@ bookStore.saveBook()
 Wails: SaveBook(bookData)
        |
        v
-Go: createZipArchive()
+Go: writeBook() → book.WriteArchive()
   - manifest.json
   - body/*.html
   - story_bible.json
   - etc.
        |
        v
-Write to disk: book.draftline
+Atomically replace book.draftline
 ```
 
 ### AI Rewrite Flow
@@ -101,13 +101,13 @@ Write to disk: book.draftline
 User selects text + clicks rewrite
        |
        v
-bookStore.rewriteWithAI()
+AI Studio rewrite handler
        |
        v
-Wails: RewriteText(html, mode, styleOpts)
+Wails: RewriteText(html, mode, styleOptionsJson, providerMode)
        |
        v
-Go: buildPrompt() + callProvider()
+Go: ai.BuildSystemPrompt() + dispatchAIWithMode()
        |
        +-- Claude Code CLI (subprocess)
        +-- Codex CLI (subprocess)
@@ -130,7 +130,8 @@ Frontend shows diff for review
 | `app.go` | Main application struct, core Wails bindings |
 | `analysis.go` | Local-analysis pipeline orchestration + progress events |
 | `ai_dispatch.go` | Routes AI requests to the configured provider |
-| `claude_cli.go` / `codex_auth.go` | Claude Code and Codex CLI drivers/auth |
+| `claudedriver.go` / `codexdriver.go` | Claude Code and Codex CLI execution |
+| `claude_cli.go` / `codex_auth.go` | CLI discovery and authentication |
 | `continuity.go` | Thin Wails delegate for the continuity engine |
 | `story_search.go` / `story_timeline.go` | Thin Wails delegates for search/timeline |
 | `readaloud.go` | Read Aloud bindings (native TTS) |

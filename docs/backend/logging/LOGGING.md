@@ -34,3 +34,7 @@ logging.AIContent("OUTPUT_RESULT", result)
 ## Enabling
 
 Debug logging is opt-in via `SetEnabled(true)`, wired to the `ai_debug_logging` app setting. Nothing is written while disabled.
+
+## CLI streaming
+
+Claude CLI stream records can contain manuscript-derived content. Raw lines belong in the opt-in debug log. Runtime preview events carry only the selected frontend-safe output.

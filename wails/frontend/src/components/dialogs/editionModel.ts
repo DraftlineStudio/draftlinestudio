@@ -55,9 +55,7 @@ export const KIND_DOT: Record<EditionKind, string> = {
   audio: 'var(--section-back)',
 }
 
-// A kind read back out of a project file is only a string. One this build does
-// not know gets the muted colour rather than no colour at all, so the row is
-// still a row.
+// Use the muted colour for unrecognized format kinds.
 export const kindDot = (kind: string): string =>
   KIND_DOT[kind as EditionKind] ?? 'var(--text-muted)'
 

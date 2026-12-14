@@ -86,8 +86,6 @@ describe('the settings each format shows', () => {
     expect(contents && 'field' in contents && contents.field).toEqual({ group: 'epub', key: 'includeCopyright' })
   })
 
-  // A narration script is its own document. It used to borrow the reading
-  // copy's answers, which is why none of its settings could be changed.
   it('gives a narration script its own answers, not the reading copy’s', () => {
     expect(optionGroupFor('audio')).toBe('audio')
     expect(optionGroupFor('pdf')).toBe('pdf')

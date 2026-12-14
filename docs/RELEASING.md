@@ -1,8 +1,7 @@
 # Releasing Draftline
 
 Publishing a GitHub release builds installers for all three desktop platforms
-and attaches them to that release. The automation lives in
-`.github/workflows/release.yml`.
+and attaches them to that release. The private workflow template lives in `.github-public/workflows/release.yml` and is published to `.github/workflows/release.yml` in the public checkout.
 
 The Windows installer's finish page offers **Launch Draftline**, ticked by
 default. The in-app updater closes Draftline before handing the downloaded
@@ -26,7 +25,7 @@ signed-in user rather than inheriting the installer's elevated token
 ## Cutting a release
 
 1. Bump the version in every location listed in `docs/VERSION.md` and add the
-   `CHANGELOG.md` entry. Commit and push to `main`.
+   `CHANGELOG.md` entry. Commit completed and tested work on private `master`. The public mirror replays those commits. Run publication or push only with explicit authorization as described in `AGENTS.md`.
 2. On GitHub, create a release whose tag is the new version, with or without a
    leading `v` (for example `v0.17.02562`). For a beta or release candidate,
    append a suffix (`v0.17.02562-beta`, `v0.17.02562-rc.1`) and tick

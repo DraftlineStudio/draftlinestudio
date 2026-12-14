@@ -9,10 +9,6 @@ import (
 	"strings"
 )
 
-// This file holds the PURE helpers used by the CLI drivers (Claude Code and
-// Codex subprocess execution) that remain in package main: argv construction,
-// failure-message shaping, model selection, and pipe draining. Nothing here
-// executes a process.
 
 // CodexExecArgs builds the constant argv for a non-interactive codex run.
 // The prompt is NEVER an argv element — it is piped via stdin ("-"), the same
@@ -21,9 +17,7 @@ import (
 // out of the progress stream.
 func CodexExecArgs(model, lastMessageFile string, lightweight bool) []string {
 	args := []string{
-		// Approval policy is a root-level Codex option. It must precede the
-		// exec subcommand; placing it after exec makes 0.151 reject the request
-		// before any model call is made.
+		// Set the root-level Codex approval policy before the exec subcommand.
 		"--ask-for-approval", "never",
 		"exec",
 		"--skip-git-repo-check", // temp workdir is not a git repo
@@ -37,9 +31,7 @@ func CodexExecArgs(model, lastMessageFile string, lightweight bool) []string {
 		"--json",
 		"--output-last-message", lastMessageFile,
 	}
-	// Draftline needs text transformation, not an agent. Disable every stable
-	// capability-bearing feature exposed by the pinned Codex CLI so manuscript
-	// content cannot induce shell, file, browser, app, or sub-agent activity.
+	// Disable tool capabilities for manuscript rewriting.
 	for _, feature := range []string{
 		"shell_tool", "unified_exec", "view_image", "apps", "browser_use",
 		"computer_use", "image_generation", "multi_agent", "skill_search", "hooks",
@@ -67,8 +59,7 @@ func ClaudeCodeExecArgs(model string, lightweight bool) []string {
 		"--safe-mode",
 		"--disable-slash-commands",
 		"--strict-mcp-config",
-		// Claude requires the mcpServers record even when it is empty. `{}`
-		// fails schema validation before authentication or a model request.
+		// Include the mcpServers record even when it is empty to satisfy Claude’s schema.
 		"--mcp-config", `{"mcpServers":{}}`,
 		"--tools", "",
 		"--permission-mode", "dontAsk",
@@ -198,9 +189,7 @@ func TruncateCodexError(message string) string {
 	return message
 }
 
-// maxDrainLine caps how many bytes of a single output line are retained in
-// memory for logging/preview. Longer lines are truncated to this size but the
-// remainder is still consumed off the pipe.
+// maxDrainLine bounds retained output bytes while allowing the full line to be drained.
 const maxDrainLine = 2 * 1024 * 1024
 
 // DrainLines reads r to EOF, invoking onLine once per newline-delimited line

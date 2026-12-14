@@ -119,11 +119,6 @@ describe('what an export is about to contain', () => {
     expect(note).toMatch(/2026/)
   })
 
-  // The note used to claim that everything but the text came from the record
-  // as it stands now. The title, the author and the publisher are inside the
-  // frozen manuscript, so an author who corrects a misspelled name and
-  // re-exports a published ISBN still gets the misspelling; the record's own
-  // fields do reach the file. Saying the two apart is the whole point.
   it('does not claim that corrected book details reach an edition already frozen', () => {
     let i = index()
     i = withFrozenSnapshot(i, 'fmt-ebook', snapshot('aaa'))

@@ -115,12 +115,6 @@ export default function FormatPane(props: Props) {
       </div>
     </header>
 
-    {/* ── Artwork ──
-        On a printed format the wrap IS the artwork: it takes the place the
-        edition's cover used to occupy here, because the cover is set on the
-        edition and repeating it told nobody anything about the file that
-        actually goes to the printer. An ebook and a script still show the
-        edition's cover, which is theirs. */}
     <section className="bi-card bi-art">
       <div className="bi-art-cover">
         {isPrint

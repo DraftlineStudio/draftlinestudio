@@ -12,15 +12,9 @@ import (
 )
 
 const (
-	// MaxManifestRefs caps the combined number of chapter/section references a
-	// manifest may declare. ziputil bounds the ZIP's entry count and byte size,
-	// but a manifest can reference the same valid entry an unbounded number of
-	// times, loading it into memory on each reference and bypassing the
-	// archive-level aggregate bound. 5000 is far beyond any real manuscript.
+	// MaxManifestRefs caps the chapter and section references that an archive can declare.
 	MaxManifestRefs = 5000
-	// MaxTotalLoadedBytes caps the cumulative decompressed content actually
-	// loaded across one open operation. This closes the amplification gap where
-	// N references to a single large-but-legal entry multiply memory use.
+	// MaxTotalLoadedBytes caps the decompressed book content loaded during one open.
 	MaxTotalLoadedBytes = ziputil.MaxTotalSize
 )
 
@@ -120,10 +114,7 @@ func Open(path string) (types.BookData, error) {
 		return types.BookData{}, fmt.Errorf("failed to parse manifest: %w", err)
 	}
 
-	// Bound the combined number of manifest references before loading any
-	// content. Without this, a small manifest can reference the same valid
-	// entry thousands of times and amplify memory use far beyond the ZIP's
-	// own entry/size limits.
+	// Check the manifest reference limit before loading chapter content.
 	totalRefs := len(raw.Chapters) + len(raw.FrontMatter) + len(raw.Body) + len(raw.BackMatter)
 	if totalRefs > MaxManifestRefs {
 		return types.BookData{}, fmt.Errorf("manifest declares %d chapter/section references (limit %d)", totalRefs, MaxManifestRefs)
@@ -169,9 +160,7 @@ func Open(path string) (types.BookData, error) {
 		return book, nil
 	}
 
-	// v2.0: copyright.html is written by convention (not in the manifest chapter
-	// arrays). Its absence is tolerated for legacy files, but if it exists and
-	// cannot be read (oversized/corrupt) we must not silently drop author text.
+	// Accept a missing copyright member but report any failure reading a present one.
 	if copyright, err := ReadZipEntry(r, "copyright.html"); err == nil {
 		book.Copyright = string(copyright)
 	} else if !errors.Is(err, ziputil.ErrEntryNotFound) {
@@ -221,9 +210,7 @@ func Open(path string) (types.BookData, error) {
 		book.StoryBible.Characters = []types.Character{}
 	}
 
-	// analysis.json was introduced in archive v2.1. Its absence is valid for
-	// older projects; those books remain openable and can rebuild the cache on
-	// the next Detect Characters run.
+	// Older archives may omit analysis.json and rebuild their analysis after opening.
 	if analysisData, err := ReadZipEntry(r, "analysis.json"); err == nil {
 		var analysis types.AnalysisData
 		if json.Unmarshal(analysisData, &analysis) == nil {
@@ -231,8 +218,7 @@ func Open(path string) (types.BookData, error) {
 		}
 	}
 	if book.IsIndexed && book.Analysis.EntityResolution == nil {
-		// A legacy manifest may claim to be indexed even though older writers
-		// never persisted the corresponding analysis. Do not expose stale UI.
+		// Clear the legacy indexed flag when the archive lacks the corresponding analysis.
 		book.IsIndexed = false
 		book.LastIndexed = ""
 	}
@@ -269,8 +255,7 @@ func Open(path string) (types.BookData, error) {
 		}
 	}
 
-	// planner.json contains author-owned planning work. Refuse malformed or
-	// unsupported data so a later save cannot silently erase it.
+	// Reject unreadable Planner data so a later save cannot erase the writer’s work.
 	if plannerData, err := ReadZipEntry(r, "planner.json"); err == nil {
 		var planner types.PlannerData
 		if err := json.Unmarshal(plannerData, &planner); err != nil {
@@ -285,11 +270,7 @@ func Open(path string) (types.BookData, error) {
 		return types.BookData{}, fmt.Errorf("planner entry %q could not be read: %w", "planner.json", err)
 	}
 
-	// editions/index.json is the book's publishing record: ISBNs an author
-	// cannot reissue and specifications a printer has already accepted. It is
-	// refused rather than skipped for the same reason planner.json is — a save
-	// rebuilds the archive, so a record this build cannot read is a record the
-	// next save would erase.
+	// Reject unreadable edition data so a later save cannot overwrite the publishing record.
 	if editionsData, err := ReadZipEntry(r, editionsIndexFile); err == nil {
 		var editions types.EditionIndex
 		if err := json.Unmarshal(editionsData, &editions); err != nil {

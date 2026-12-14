@@ -17,8 +17,7 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// Base URLs for the two providers Draftline used to build in. Writers who had
-// either configured keep working; new ones add them like any other endpoint.
+// Keep the built-in endpoint defaults available for existing provider settings.
 const (
 	geminiCompatURL = "https://generativelanguage.googleapis.com/v1beta/openai"
 	grokURL         = "https://api.x.ai/v1"

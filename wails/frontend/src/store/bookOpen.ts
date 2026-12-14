@@ -193,15 +193,7 @@ export function createBookAdoption(host: AdoptionHost): BookAdoption {
   return {
     adoptBook,
 
-    // isOpening drives the full-screen overlay (feedback + input shield); the
-    // entry guard in each open action prevents a second open racing the first
-    // — large archives take a moment and the UI stays live while Go parses
-    // them.
-    // There is no way past these checks. It used to take a force flag, for the
-    // dialog's Open Anyway; that opened whichever copy of the book happened to
-    // be on this machine, which during a sync is the one from before the other
-    // machine's last save. Every remaining route either proves the copy is
-    // current or makes a separate book.
+    // Guard concurrent opens while the overlay provides feedback and blocks input.
     loadBookFromPath: async (path) => {
       host.setLockWarning(null)
       // A handover already granted but not yet finished arriving picks up where

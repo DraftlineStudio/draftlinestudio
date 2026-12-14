@@ -2,14 +2,7 @@
 
 package main
 
-// Best-effort, per-user file associations. Written under HKCU\Software\Classes
-// (no admin rights needed, works for the portable exe):
-//   - .draftline is claimed as Draftline's own document type.
-//   - .epub/.docx only gain an "Open with → Draftline" entry — the user's
-//     default ebook reader / Word association is never touched.
-// Everything is idempotent and re-run on every launch so a moved exe heals
-// its own registration. The dev binary (draftline-dev.exe) never registers,
-// so associations can't end up pointing at a wails-dev build.
+// See docs/backend/FILE-ASSOCIATIONS.md for per-user registration.
 
 import (
 	"bytes"
@@ -28,16 +21,15 @@ const (
 	universeProgID  = "Draftline.Universe"
 )
 
-// Document icon: the dl-icon mark on the brand-blue rounded square
-// (generated from the Draftline icon artwork; PNG-compressed multi-size
-// ICO). Extracted to %LOCALAPPDATA%\Draftline at registration because
+// Document icon: the DL page mark (PNG-compressed multi-size ICO).
+// Extracted to %LOCALAPPDATA%\Draftline at registration because
 // DefaultIcon needs a stable on-disk path.
 //
 //go:embed build/windows/draftline-doc.ico
 var docIconData []byte
 
-// Universe icon: same mark on a slate-gray square so .storiverse files are
-// visually distinct from .draftline projects.
+// Universe icon: the purple SV page mark so .storiverse files are visually
+// distinct from .draftline projects.
 //
 //go:embed build/windows/storiverse-doc.ico
 var universeIconData []byte
@@ -94,14 +86,14 @@ func registerFileAssociations() error {
 		// Bump this value whenever the registration schema changes: it forces
 		// one changed=true pass (and thus one shell refresh) for users whose
 		// entries are otherwise already correct.
-		{`Software\Classes\` + draftlineProgID, "RegistrationVersion", "4"},
+		{`Software\Classes\` + draftlineProgID, "RegistrationVersion", "5"},
 		// Owned document type for .draftline.
 		{`Software\Classes\` + draftlineProgID, "", "Draftline Project"},
 		{`Software\Classes\` + draftlineProgID + `\DefaultIcon`, "", docIcon},
 		{`Software\Classes\` + draftlineProgID + `\shell\open\command`, "", command},
 		{`Software\Classes\.draftline`, "", draftlineProgID},
 		{`Software\Classes\.draftline\OpenWithProgids`, draftlineProgID, ""},
-		// Universe files get their own type + gray icon for visual identity.
+		// Universe files get their own type + purple icon for visual identity.
 		// Opening them is not supported yet — the launch path ignores the
 		// extension until Storiverse ships — but the files are claimed and
 		// distinguishable in Explorer today.

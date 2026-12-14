@@ -1,12 +1,6 @@
 package main
 
-// Opening, saving and closing the project.
-//
-// Every one of these is a Wails binding, so they are the backend half of what
-// the writer means by "my book". writeBook is the funnel they all end at: it
-// is where the OPEN project is read for preserved members, which is why a
-// Save As carries the open book's chapter history to the new file rather than
-// leaving it behind.
+// See docs/backend/book/BOOK.md for the Wails open and save lifecycle.
 
 import (
 	"strings"
@@ -19,19 +13,11 @@ import (
 )
 
 func (a *App) writeBook(b types.BookData, path string) types.SaveResult {
-	// The open project is what the save reads preserved members from — chapter
-	// history above all. A Save As must carry the OPEN book's history to the new
-	// file, and must not inherit the history of whatever project it is saving
-	// over; reading them from the destination did both the wrong way round.
+	// Save As preserves members from the open archive as described in docs/backend/book/BOOK.md.
 	source := a.getCurrentFile()
-	// Saving to a NEW path (Save As, first save) claims that path's lock, so
-	// two instances can't silently write over each other's book. Saving to
-	// the already-current path keeps the lock it holds.
-	// Cover art and frozen manuscripts ride beside the book, not on it. Only
-	// what has changed since the last save is handed over; everything else
-	// survives by passthrough, stored and never re-encoded.
 	assets, settled := a.pendingAssets()
 	if path != source {
+		// Claim the destination before writing as described in docs/backend/book/BOOK.md.
 		lock, err := a.claimBookLock(path)
 		if err != nil {
 			return types.SaveResult{Success: false, Error: err.Error()}

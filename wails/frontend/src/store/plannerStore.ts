@@ -163,9 +163,7 @@ export const usePlannerStore = create<PlannerStore>((set, get) => ({
       const src = p.cards.find(c => c.id === id)
       if (!src) return p
       const moved: PlannerCard = { ...src, chapter_id: chapterId, updated: nowStamp() }
-      // A drag between lanes moves the card's primary line. Secondary lines
-      // are deliberate crossings chosen in the inspector, so preserve those
-      // without retaining the old primary lane as an accidental crossing.
+      // Move the primary line while preserving secondary lines.
       if (laneId) moved.lines = [laneId, ...moved.lines.slice(1).filter(l => l !== laneId)]
       const rest = p.cards.filter(c => c.id !== id)
       const at = beforeId ? rest.findIndex(c => c.id === beforeId) : -1
@@ -176,12 +174,7 @@ export const usePlannerStore = create<PlannerStore>((set, get) => ({
     set({ drag: null })
   },
 
-  // One mutation for any number of cards, so emptying the Planner is a
-  // single book update rather than one per card.
-  //
-  // A recorded card is kept whole. The old behaviour wrote a paragraph
-  // about it into the Dead ideas note, which read well and could not be
-  // undone -- nothing can be reinstated from prose.
+  // Apply bulk card deletion as one book mutation while preserving recorded cards.
   removeCards: (ids, recordDead) => {
     const doomed = new Set(ids)
     get().mutate(p => {

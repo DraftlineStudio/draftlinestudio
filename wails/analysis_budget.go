@@ -54,9 +54,7 @@ func analysisPoolBudget(profile string, available, manuscriptBytes int) analysis
 	}
 	budget := analysisRunBudget{Workers: workers}
 	if manuscriptBytes >= largeManuscriptSize {
-		// The large-manuscript tier protects against several prose documents
-		// being resident together. It limits queued/in-flight source bytes and
-		// batch size rather than reducing scheduler or worker parallelism.
+		// The large-manuscript tier bounds working memory as described in docs/backend/ANALYSIS-PERFORMANCE.md.
 		budget.MaxInFlightBytes = largeAnalysisMemoryBudget
 		budget.MaxBatchBytes = largeAnalysisBatchBytes
 	}

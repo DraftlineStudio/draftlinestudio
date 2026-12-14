@@ -1,13 +1,8 @@
 # Draftline Plugin Development
 
-Draftline supports installable plugins: self-contained folders that add UI
-and functionality without being compiled into the app. This directory is the
-developer documentation for building them.
+Draftline 1.5 is planned to introduce installable plugins. These developer notes describe the provisional host API and package format.
 
-> **Status: host API v1 is an internal preview.** Until the marketplace
-> ships, the API may change between Draftline releases without deprecation.
-> A plugin pins the API it targets via `api_version` in its manifest; a
-> mismatched plugin is listed in Settings → Plugins but never activated.
+> **Status: internal preview.** The API can change during development. A plugin pins the API it targets via `api_version`. The preview host lists packages with a mismatched version and leaves them inactive.
 
 | Document | Contents |
 |---|---|

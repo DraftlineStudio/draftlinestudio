@@ -153,11 +153,14 @@ jobs:
           appdir=AppDir
           rm -rf "$appdir"
           mkdir -p "$appdir/usr/bin" "$appdir/usr/share/applications" \
-                   "$appdir/usr/share/icons/hicolor/512x512/apps" "$appdir/usr/share/mime/packages"
+                   "$appdir/usr/share/icons/hicolor/512x512/apps" "$appdir/usr/share/icons/hicolor/256x256/mimetypes" \
+                   "$appdir/usr/share/mime/packages"
           install -m 755 wails/build/bin/draftline "$appdir/usr/bin/draftline"
           install -m 644 wails/build/linux/draftline.desktop "$appdir/usr/share/applications/draftline.desktop"
           install -m 644 wails/build/linux/draftline-mime.xml "$appdir/usr/share/mime/packages/draftline-mime.xml"
-          install -m 644 wails/build/appicon.png "$appdir/usr/share/icons/hicolor/512x512/apps/draftline.png"
+          install -m 644 wails/build/linux/draftline.png "$appdir/usr/share/icons/hicolor/512x512/apps/draftline.png"
+          install -m 644 wails/build/linux/application-x-draftline.png "$appdir/usr/share/icons/hicolor/256x256/mimetypes/application-x-draftline.png"
+          install -m 644 wails/build/linux/application-x-storiverse.png "$appdir/usr/share/icons/hicolor/256x256/mimetypes/application-x-storiverse.png"
           cp "$appdir/usr/share/applications/draftline.desktop" "$appdir/draftline.desktop"
           cp "$appdir/usr/share/icons/hicolor/512x512/apps/draftline.png" "$appdir/draftline.png"
           ln -s usr/bin/draftline "$appdir/AppRun"

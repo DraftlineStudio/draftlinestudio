@@ -22,7 +22,7 @@ kept intact for stable offsets and runs alone.
 ## Functions
 
 ### IndexBook(book *types.BookData) types.IndexResult
-Runs the two-phase character pipeline on the whole book: Phase 1 extracts mention spans from every chapter (`ExtractBookMentions`, with book-wide corroboration), Phase 2 resolves them into entities via `internal/entityresolution`, honoring prior manual merge/split decisions. Rebuilds the StoryBible character list (manual characters preserved) and `Analysis.EntityResolution`, and assigns attributes from a single full-text scan.
+Runs the two-phase character pipeline on the whole book: Phase 1 extracts mention spans from every chapter (`ExtractBookMentionsWithOptions`, with book-wide corroboration), Phase 2 resolves them into entities via `internal/entityresolution`, honoring prior manual merge/split decisions. Rebuilds the StoryBible character list (manual characters preserved) and `Analysis.EntityResolution`, and assigns attributes from a single full-text scan. It synthesizes mentions for assigned first-person narrators and invalidates derived relationships and evidence for rebuilding.
 
 ### IndexBookWithOptions(book *types.BookData, pool AnalysisPoolOptions) types.IndexResult
 Same pipeline with an explicit concurrency/memory budget for the model-backed stages.
@@ -35,7 +35,7 @@ Attribute extraction (`text.go`): one scan collects attributes near names across
 
 ## Patterns
 
-`patterns.go` (~340 lines) holds `commonWordsLower`, a lowercase map of common English words accessed via `IsCommonWord`, plus false-positive context checks (`IsFalsePositiveContext`, address/street detection). Character detection is no longer regex-driven: the mention pipeline (`mentions.go`) extracts candidate name spans over stripped text, and `classification.go` classifies the resolved entities.
+The mention scanner in `mentions.go` produces candidates using deterministic rules and statistical named-entity evidence. `patterns.go` supplies vocabulary and context filters, and `classification.go` classifies the resolved entities.
 
 ## Usage
 

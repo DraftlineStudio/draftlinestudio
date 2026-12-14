@@ -120,11 +120,7 @@ export const useAnalysisStore = create<AnalysisStore>((set, get) => ({
         }
         throw new Error(message)
       }
-      // Never discard a finished analysis: graft its results onto the book
-      // as it stands NOW, so prose edits made during the run always win on
-      // text while the fresh analysis wins on analysis. Chapters edited
-      // mid-run are stale in the ledger by key, and the follow-up run below
-      // catches them up.
+      // Merge finished analysis into the current book while preserving any prose edits.
       const fresh = result.book as unknown as BookData
       const latest = useBookStore.getState()
       if (!latest.book) return

@@ -248,23 +248,11 @@ func sameArchiveFile(a, b string) bool {
 // at all when they have changed: an unchanged cover survives by the passthrough
 // in history.go, stored and never re-encoded.
 type Assets struct {
-	// Files maps a full archive member name to its contents. Whether one is
-	// deflated depends on what it holds; see addAsset.
+	// Files maps complete archive member names to their contents.
 	Files map[string][]byte
-	// Superseded lists member-name prefixes this save replaces. A carried-over
-	// member under one of them is dropped instead of preserved, which is what
-	// lets a cover be replaced by one in a different format: attaching a flat
-	// design as cover.png must not leave the old cover.jpg behind it.
+	// Superseded lists archive prefixes to omit when copying preserved members.
 	Superseded []string
-	// Written, when it is not nil, is filled in with every member name this
-	// save actually wrote.
-	//
-	// It exists because not everything handed over is written: a member filed
-	// under an edition, or a frozen manuscript, that the saved book does not
-	// name is skipped below. The caller is holding the only copy of those
-	// bytes, and a successful save is not proof that its own copy is safe to
-	// let go of — so it is told which names reached the file rather than left
-	// to infer it.
+	// Written receives the archive members actually written, as described in docs/backend/book/COVER-ART.md.
 	Written map[string]bool
 }
 
@@ -286,8 +274,7 @@ func WriteWithSnapshots(sourcePath, destPath string, book types.BookData, appVer
 // WriteArchive is the whole save: the book, optional chapter snapshots, and
 // any binary assets that changed since the last one.
 func WriteArchive(sourcePath, destPath string, book types.BookData, appVersion string, snapshots []types.ChapterSnapshotRequest, assets Assets) types.SaveResult {
-	// warnings record what the save could not do without failing outright. The
-	// same unreadable source is reported once however many reads it defeats.
+	// Collect nonfatal save warnings and deduplicate unreadable-source errors.
 	var warnings []string
 	warn := func(note string) {
 		for _, existing := range warnings {
@@ -367,20 +354,9 @@ func WriteArchive(sourcePath, destPath string, book types.BookData, appVersion s
 	aw := newArchiveWriter(w)
 	addEntry := aw.addEntry
 
-	// The publishing record is written BEFORE the passthrough below, not after
-	// it. Everything under editions/ is carried across a save, which is what
-	// keeps cover art and frozen manuscripts alive; the index is the one
-	// member under that prefix this save rebuilds, so it claims its own name
-	// first and the passthrough then skips the copy in the old file. Written
-	// after, it would collide with the carried-over copy and fail the save.
-	//
-	// liveEditions is nil until the publishing record has been read, and stays
-	// nil for a book that has none. Nil means "do not reap"; see
-	// orphanedEditionMember for why that distinction has to be kept.
+	// Write the edition index before passthrough so it defines the live sets used for pruning.
 	var liveEditions map[string]bool
-	// liveSnapshots is the other reaping set: the frozen manuscripts at least
-	// one format was exported from. Nil for the same reason, and the bytes of
-	// anything not in it are simply not carried across this save.
+	// liveSnapshots identifies the referenced frozen manuscripts to preserve.
 	var liveSnapshots map[string]bool
 	if book.Editions != nil {
 		editions, err := prepareEditionsData(*book.Editions)
@@ -398,15 +374,7 @@ func WriteArchive(sourcePath, destPath string, book types.BookData, appVersion s
 		}
 	}
 
-	// Binary assets go in before the passthrough, for the same reason the
-	// editions index does: they claim their names first, so the passthrough
-	// skips the copies in the old file instead of colliding with them.
-	//
-	// An asset filed under an edition this book does not have is not written
-	// at all. The cover of an edition deleted a moment ago is the honest case;
-	// a cover still held in memory from a project that was closed or replaced
-	// is the dangerous one, because there is no screen in the app that could
-	// ever show the author that another book's artwork is inside their file.
+	// Write replacement assets before passthrough so they claim their archive member names.
 	for name, data := range assets.Files {
 		if orphanedEditionMember(name, liveEditions) || orphanedSnapshotMember(name, liveSnapshots) {
 			continue
@@ -419,8 +387,7 @@ func WriteArchive(sourcePath, destPath string, book types.BookData, appVersion s
 		}
 	}
 
-	// Carry over everything this save does not rebuild. The snapshot branch is
-	// rewriting chapter history from memory, so it preserves the rest.
+	// Preserve archive members outside the portion being rebuilt.
 	preserved := preservedArchivePrefixes
 	if len(snapshots) > 0 {
 		preserved = preservedPrefixesExcept(historyPrefix)
@@ -466,9 +433,7 @@ func WriteArchive(sourcePath, destPath string, book types.BookData, appVersion s
 		return types.SaveResult{Success: false, Error: err.Error()}
 	}
 
-	// Analysis is stored separately from the author-owned story bible. It is
-	// rebuildable, but persisting it keeps mention locations, relationships,
-	// and manual merge/split decisions available after reopening a project.
+	// Persist analysis separately from the author-owned story bible so derived data and curation survive reopening.
 	analysisJSON, err := json.MarshalIndent(book.Analysis, "", "  ")
 	if err != nil {
 		return types.SaveResult{Success: false, Error: fmt.Sprintf("failed to encode analysis: %v", err)}

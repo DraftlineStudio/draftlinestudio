@@ -44,7 +44,7 @@ Draftline is a desktop writing application for novelists, built with Go (Wails) 
         v                        v
 +------------------+     +------------------+
 |  Zustand Stores  |     |   AI Providers   |
-| (bookStore + 7)  |     | Claude/GPT/etc   |
+| (domain stores)  |     | Claude/GPT/etc   |
 +------------------+     +------------------+
 ```
 
@@ -68,6 +68,8 @@ A ZIP archive containing:
 - `history/index.json` + `history/snapshots/` - Chapter history
 - `read_aloud_cast.json` - Read Aloud voice cast assignments
 
+- `editions/index.json` and its associated artwork and snapshot members hold optional publishing records.
+
 See [Data Model](data-model/DATA-MODEL.md) for the authoritative layout.
 
 ### Wails Bridge
@@ -79,12 +81,13 @@ const status = await CheckClaudeCode()
 ```
 
 ### State Management
-State is split across eight Zustand stores with clear ownership:
+Zustand stores own separate domains.
 - `bookStore` - book data, file I/O, autosave, save-entangled dialogs
 - `appStore` - app-level UI state, settings, recent projects
 - `editorStore` - editor bridge and pending AI diff
 - `storyBibleStore` - character transforms and highlight
 - `analysisStore`, `relationshipStore`, `chapterHistory`, `readAloudStore` - their named domains
+- `plannerStore`, `pluginStore`, `lintStore`, and `dozeStore` manage Planner UI, plugins, lint, and analysis idle state
 
 ## Architecture Layers
 
@@ -94,7 +97,7 @@ Layer 1: UI Components (React)
     - Dialogs (Export, Settings, etc.)
 
 Layer 2: State Management (Zustand)
-    - Eight stores (see State Management above)
+    - Domain stores (see State Management above)
 
 Layer 3: Backend Services (Go)
     - File I/O (open, save, export)

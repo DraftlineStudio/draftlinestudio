@@ -1,26 +1,6 @@
 package main
 
-// Cover art: the first binary Draftline has ever owned.
-//
-// Three rules shape this file, and all three are about where bytes are allowed
-// to be.
-//
-//  1. A cover enters as a PATH. The native file dialog returns one; a
-//     drag-and-drop returns one (that is what EnableFileDrop in main.go is
-//     for). An HTML file input would push forty megabytes through the webview
-//     and then base64 across the JSON bridge to get to the same place.
-//  2. A cover is never on types.BookData. That struct is serialised as JSON on
-//     every save and autosave runs five seconds after a keystroke. The bytes
-//     live in the cache below, keyed by edition, and go to the writer as a
-//     sibling parameter.
-//  3. A cover is displayed from a same-origin URL served by this process -
-//     /editions/<edition id>/<file> - not as a data: URI. Same reason.
-//
-// The cache is authoritative only for what has not been saved yet. Once a save
-// has written a cover into the archive, the cache is a read-through: a miss
-// reads the member out of the project file on disk. That is what makes a
-// reopened project show its covers without holding every edition's artwork in
-// memory from the moment it opens.
+// See docs/backend/book/COVER-ART.md for how cover bytes enter, persist in, and leave the archive.
 
 import (
 	"archive/zip"
@@ -42,9 +22,7 @@ import (
 	"github.com/wailsapp/wails/v2/pkg/runtime"
 )
 
-// maxCachedCoverBytes bounds what the read-through cache keeps in memory.
-// Unsaved covers are never evicted - losing one would lose the author's work -
-// so this only limits what has been read back out of the archive for display.
+// maxCachedCoverBytes caps persisted cover bytes held in memory without evicting unsaved artwork.
 const maxCachedCoverBytes = 24 << 20
 
 // coverNamePrefix is every member an edition's cover owns: cover.jpg,
@@ -55,17 +33,9 @@ type coverFiles map[string][]byte
 
 type coverEntry struct {
 	files coverFiles
-	// unsaved names the members whose bytes are not in the project file yet.
-	// It is a set rather than a flag on the whole edition because an edition
-	// holds several independent things — a cover, a preview of each printed
-	// format's wrap, the wrap itself — and attaching one of them must not
-	// claim authorship of the others.
+	// unsaved tracks individual asset members that have yet to reach the project archive.
 	unsaved map[string]bool
-	// dropped names edition-relative prefixes the next save must not carry
-	// forward: the old cover when a new one replaces it, the stored wrap when
-	// the author stops keeping a copy. Prefixes are per member rather than per
-	// edition, because superseding the whole edition would take the wraps with
-	// the cover.
+	// dropped tracks edition-relative prefixes to omit when preserving existing members.
 	dropped []string
 	// version rises on every hold, so a save that started before a second
 	// attach cannot mark the newer bytes as written.
@@ -182,10 +152,7 @@ func (c *coverCache) pending() (book.Assets, map[string]uint64) {
 			assets.Files[book.CoverMember(editionID, name)] = entry.files[name]
 		}
 	}
-	// An edition with no files and a dirty flag is a cover that was removed.
-	// It still has to reach the writer, because its whole point is the
-	// Superseded prefix that stops the passthrough carrying the old artwork
-	// forward. Only a cache with nothing pending at all returns nothing.
+	// Keep removal-only updates pending so save passthrough omits superseded cover members.
 	if len(marks) == 0 {
 		return book.Assets{}, nil
 	}
@@ -280,9 +247,7 @@ func (a *App) AttachCover(editionID, sourcePath string, large bool) (result type
 		return types.CoverResult{Error: err.Error()}
 	}
 
-	// The original is recorded, not copied. If it cannot be fingerprinted the
-	// cover is still good; only the route back to the print-ready file is
-	// lost, and the screen will say so when it asks.
+	// Keep the imported cover even when the original file cannot be fingerprinted.
 	fingerprint, _ := coverart.TakeFingerprint(sourcePath)
 
 	files := coverFiles{
@@ -325,9 +290,7 @@ func (a *App) AttachCover(editionID, sourcePath string, large bool) (result type
 		record.LargeBytes = prepared.Large.Bytes
 	}
 
-	// "cover" takes cover.jpg, cover_thumb.jpg and a cover.png a previous
-	// attach left behind. It deliberately does not take the wraps: replacing an
-	// edition's cover has nothing to do with a paperback's print artwork.
+	// Replace edition cover members without touching format-specific wraps.
 	a.covers.hold(editionID, files, coverNamePrefix)
 	return types.CoverResult{Success: true, Cover: record}
 }
@@ -386,8 +349,7 @@ func (a *App) exportCover(bookData types.BookData, options types.ExportOptions) 
 
 // ── Display ────────────────────────────────────────────────────────────────
 
-// editionAssetPrefix is the URL space cover art is served from. It is a
-// sibling of /plugins/, installed by the same middleware in plugins.go.
+// editionAssetPrefix is the URL prefix for assets served by the middleware in plugins.go.
 const editionAssetPrefix = "/editions/"
 
 // editionAssets serves an edition's images to the webview, same-origin.

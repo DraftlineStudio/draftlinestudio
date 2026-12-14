@@ -145,7 +145,7 @@ The bundled feature catalog lives in `features/registry.ts`. Stable IDs, capabil
 
 **Read Aloud** (`draftline.read-aloud`) is the first shipped `optional-model` plugin: fully local Kokoro TTS with per-sentence editor highlighting, a one-time verified ~380 MiB platform-dependent download managed by Go, and a native synthesis engine that only loads while the plugin is enabled. See `docs/frontend/READ-ALOUD.md`.
 
-`AnalysisCoordinator.tsx` keeps manuscript-scale work off the typing path. Content mutations increment a lightweight revision, mark Characters/Story/Pacing stale, and reset a 15-second idle timer. `analysisStore.ts` runs the consolidated Wails analysis call, rejects results if a newer revision exists, and consumes `analysis:progress` events for the bottom status bar. The status bar's right side shows only the three module chips — **Characters / Plot / Prose**. Since 0.16.02474 they map to distinct pipeline phases: Characters ← `characters`/`relationships`, Plot ← `evidence` (the fact/event index), Prose ← `story` (the tempo/readability/keyword statistics pass). The chip keys are ephemeral frontend state; the Go phase names are unchanged. The old AI-score meter and whole-book word count were removed in 0.16.02473 — word count lives at the bottom of the chapter list and in the Writing Dashboard, AI detection in its sidebar panel. The analysis sidebar suite (`tools/Analysis/`, see `ANALYSIS-SIDEBARS.md`) reads the persisted results from `book.analysis.story`.
+`AnalysisCoordinator.tsx` keeps manuscript-scale work off the typing path. Content mutations increment a lightweight revision, mark Characters/Story/Pacing stale, and reset a 15-second idle timer. `analysisStore.ts` runs the consolidated Wails analysis call, discards results if a different book opened, otherwise merges analysis into the current book while preserving current prose and schedules a catch-up run when the revision changed, and consumes `analysis:progress` events for the bottom status bar. The status bar's right side shows only the three module chips — **Characters / Plot / Prose**. Since 0.16.02474 they map to distinct pipeline phases: Characters ← `characters`/`relationships`, Plot ← `evidence` (the fact/event index), Prose ← `story` (the tempo/readability/keyword statistics pass). The chip keys are ephemeral frontend state; the Go phase names are unchanged. The old AI-score meter and whole-book word count were removed in 0.16.02473 — word count lives at the bottom of the chapter list and in the Writing Dashboard, AI detection in its sidebar panel. The analysis sidebar suite (`tools/Analysis/`, see `ANALYSIS-SIDEBARS.md`) reads the persisted results from `book.analysis.story`.
 
 ## Bottom Bar
 
@@ -159,36 +159,7 @@ See `docs/frontend/BOTTOM-BAR.md`.
 
 ### bookStore.ts (Zustand)
 
-```typescript
-interface BookState {
-  // Book Data
-  book: BookData | null
-  currentChapterIndex: number
-  currentSection: 'front_matter' | 'body' | 'back_matter'
-  isDirty: boolean
-
-  // Editor State
-  editorSelection: { from: number; to: number } | null
-  pendingDiff: DiffResult | null
-
-  // Actions
-  loadBook: (path: string) => Promise<void>
-  saveBook: () => Promise<SaveResult>
-  updateChapterContent: (content: string) => void
-  addChapter: (title: string, type: string) => void
-  deleteChapter: (index: number) => void
-  reorderChapter: (from: number, to: number) => void
-
-  // AI Actions
-  rewriteSelection: (mode: string, styleOpts: StyleOptions) => Promise<void>
-  generateInline: (prompt: string) => Promise<void>
-
-  // Characters (delegated to storyBibleStore, which owns the transforms
-  // and the highlight state)
-  updateCharacter: (id: string, data: Partial<Character>) => void
-  // ... etc
-}
-```
+The book store owns the active book, current chapter, dirty state, and project save actions. The editor store owns selection and pending AI diffs. AI Studio issues rewrite requests and stages the result for review.
 
 The dead planning-transform layer was removed in 0.16.02465: `plotStore.ts`
 (beats/foreshadowing/secrets/knowledge wrappers) and `updateStoryBibleText`
@@ -270,26 +241,7 @@ declare module '@tiptap/core' {
 
 ## Wails Integration
 
-Generated bindings in `wailsjs/`:
-
-```typescript
-// Calling Go functions
-import { SaveBook, RewriteText } from '../wailsjs/go/main/App'
-
-const result = await SaveBook(bookData)
-if (!result.success) {
-  showError(result.error)
-}
-```
-
-```typescript
-// Listening to events
-import { EventsOn } from '../wailsjs/runtime'
-
-EventsOn("ai:token", (token: string) => {
-  appendToResult(token)
-})
-```
+The frontend calls Go through generated bindings in `wailsjs/`. See `store/bookSave.ts` for save-result handling and `components/tools/AIStudio/index.tsx` for registration and cleanup of the `ai:token` listener.
 
 ## Styling
 
@@ -329,12 +281,8 @@ const updateChapter = (content: string) => {
 ```
 
 ### Dialog Pattern
-```tsx
-// Controlled by appStore
-{showSettingsDialog && (
-  <AppSettingsDialog onClose={() => setShowSettings(false)} />
-)}
-```
+
+The app store provides `openSettings` and `closeSettings`. `App.tsx` renders the lazy settings dialog while `showSettings` is true, and the dialog closes through the store action.
 
 ## Development
 

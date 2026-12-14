@@ -32,9 +32,7 @@ func (a *App) AnalyzeBook(bookData types.BookData) types.FullAnalysisResult {
 		Current: 0, Total: chapterCount, Percent: 5,
 	})
 
-	// IndexBook invalidates evidence because entity ids may change. Keep the
-	// previous cache available to AnalyzeEvidence so unchanged chapters can be
-	// reused after entity resolution instead of passing through ProseV3 again.
+	// Retain the prior evidence cache so unchanged chapters can be reused after entity resolution.
 	priorEvidence := bookData.Analysis.Evidence
 	priorEntities := bookData.Analysis.EntityResolution
 	pool := indexing.AnalysisPoolOptions{Workers: budget.Workers, MaxInFlightBytes: budget.MaxInFlightBytes, MaxBatchBytes: budget.MaxBatchBytes}

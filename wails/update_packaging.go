@@ -1,18 +1,6 @@
 package main
 
-// Linux packaging is not one thing: the same release ships an AppImage, a
-// .deb, and an .rpm, and the running Draftline has to work out which of them
-// it is before it can offer the matching update or apply it.
-//
-//   AppImage  the runtime exports $APPIMAGE; the update is a new file swapped
-//             into the old one's place, then relaunched.
-//   deb/rpm   installed under /usr or /opt by the system package manager; the
-//             update is applied by that package manager in a terminal window
-//             the writer can watch (it will ask for their password), which
-//             then starts the new Draftline.
-//
-// Nothing here is reachable on other platforms; the helpers are portable Go
-// so the package builds everywhere.
+// Detect the installed Linux package kind before selecting a release asset.
 
 import (
 	"fmt"

@@ -1,12 +1,6 @@
 package main
 
-// EPUB spine-document sanitizer. Parses real (often malformed) XHTML with the
-// tolerant x/net/html parser and re-emits only the editor's dialect: p, h1-h3,
-// blockquote, ul/ol/li, pre>code, hr, br, strong/em/u/s/sub/sup/code, and
-// text-align styles on paragraphs and headings. Everything else is unwrapped
-// to its text or dropped (scripts, styles, images, navigation). TipTap would
-// otherwise discard the unknown markup silently on first load and make the
-// loss permanent on the next save.
+// See docs/backend/import/IMPORT.md for the supported editor HTML dialect.
 
 import (
 	"bytes"

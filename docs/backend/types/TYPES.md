@@ -10,8 +10,8 @@
 | `characters.go` | Story bible types: `Character`, `StoryBible` |
 | `structure.go` | Plotting tools: `Beat`, `BeatSheet`, `ForeshadowingItem`, `ForeshadowingLedger`, `SecretInfo`, `KnowledgeEntry`, `KnowledgeMatrix` |
 | `settings.go` | Configuration: `AppSettings`, `ClaudeCodeStatus` |
-| `results.go` | Operation results: `SaveResult`, `ExportResult`, `ImportResult`, `AIRewriteResult`, `IndexResult`, `BackupInfo`, `RecentProject`, `InlineGenerateRequest` |
-| `export.go` | Export options: `ExportOptions`, `PDFOptions`, `PrintPDFOptions`, `EPUBOptions` |
+| `results.go` | Operation results: `SaveResult`, `ExportResult`, `ImportResult`, `AIRewriteResult`, `IndexResult`, `BackupInfo`, `RecentProject` |
+| `export.go` | Export options: `ExportOptions`, `DOCXOptions`, `AudioOptions`, `PDFOptions`, `PrintPDFOptions`, `EPUBOptions` |
 | `entities.go` | Entity resolution records and the `AnalysisData` container (entity resolution, relationships, story metrics, evidence, continuity decisions) |
 | `evidence.go` | `EvidenceData` — the rebuildable, source-located local fact/event index |
 | `relationships.go` | Scene records and character relationship/interaction data |

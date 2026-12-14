@@ -57,9 +57,7 @@ func (a *App) callClaudeCodeCLI(ctx context.Context, system, userMsg string, pro
 	model := a.claudeCodeModel(profile)
 	runtime.EventsEmit(a.ctx, "ai:log", "Using the "+profile.tier.label()+" model: "+model)
 
-	// Create an isolated home directory: real credentials so auth works, but no
-	// MCP server config. MCP servers are started between init and the first API
-	// call — if any hang, the subprocess hangs silently for the full timeout.
+	// Use an isolated home to load credentials without starting configured MCP servers.
 	tempHome, err := os.MkdirTemp("", "draftline-claude-*")
 	if err != nil {
 		return types.AIRewriteResult{Error: "cannot create temp dir: " + err.Error()}
@@ -75,11 +73,7 @@ func (a *App) callClaudeCodeCLI(ctx context.Context, system, userMsg string, pro
 	_ = os.WriteFile(filepath.Join(claudeDir, "settings.json"),
 		[]byte(`{"mcpServers":{}}`), 0644)
 
-	// The prompt is piped via stdin rather than passed as an argv element: in
-	// print mode (-p) the CLI reads piped stdin as the prompt. This keeps
-	// manuscript-derived content out of every exec path (notably the cmd.exe
-	// .cmd-shim fallback, where argv metacharacters would be interpreted) and
-	// sidesteps the ~32K Windows command-line length limit.
+	// Send the prompt through stdin to keep manuscript content out of process arguments.
 	fullPrompt := system + "\n\n" + userMsg
 	claudeArgs := providers.ClaudeCodeExecArgs(model, profile.tier == tierLite)
 	cmd := claudeExec(ctx, path, claudeArgs...)
@@ -103,10 +97,7 @@ func (a *App) callClaudeCodeCLI(ctx context.Context, system, userMsg string, pro
 		wg.Go(func() {
 			streamed := false
 			providers.DrainLines(stdoutPipe, func(line string) {
-				// Raw stream-json lines contain prompt/manuscript-derived
-				// content. Keep them only in the opt-in debug log; never emit
-				// them to the ai:log runtime event (which can appear in
-				// screenshots). Parity with the Codex path.
+				// Keep raw stream records in the opt-in debug log, as described in docs/backend/logging/LOGGING.md.
 				logging.AIContent("CLAUDE_STREAM", line)
 				var obj map[string]any
 				if json.Unmarshal([]byte(line), &obj) == nil {

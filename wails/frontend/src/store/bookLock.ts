@@ -39,16 +39,7 @@ export interface HandoverWatch {
 }
 
 const POLL_EVERY = 1000
-// GIVE_UP is how long the other machine gets before this one takes the book.
-//
-// Thirty seconds is a whole round trip with room to spare: the request syncs
-// across, the fifteen-second countdown runs there, and the answer syncs back. A
-// machine that is running answers inside that. One that does not answer is
-// almost always switched off or asleep — which is also why taking the book from
-// it is safe, since a machine that is not running is not writing either.
-//
-// The writer is told this number before the wait starts, because a wait that
-// ends by doing something has to say what it is going to do.
+// GIVE_UP allows the takeover request, holder countdown, and reply to sync before the applicant considers an unattended claim.
 const GIVE_UP = 30_000
 
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
@@ -75,9 +66,7 @@ export function stopAskingForBook(path: string): void {
 // copy opens perfectly and is yesterday's book.
 export async function waitForHandover(path: string, watch: HandoverWatch): Promise<HandoverOutcome> {
   const started = Date.now()
-  // Consecutive looks that found no claim at all. Two, because a sidecar that
-  // is briefly unreadable — a sync client mid-write — looks exactly like one
-  // that is gone, and one flicker should not take a book off somebody.
+  // Require consecutive missing claims to tolerate a transient sidecar read failure.
   let released = 0
   for (;;) {
     if (watch.isCancelled()) return { status: 'cancelled' }
@@ -95,19 +84,11 @@ export async function waitForHandover(path: string, watch: HandoverWatch): Promi
       return { status: 'unverifiable', message: status.message }
     }
     if (!status.asked) {
-      // The request is gone and nothing answered it, which means something
-      // else removed it. Opening on that basis would be opening on a guess.
+      // A vanished request without a reply is insufficient evidence of a takeover.
       return { status: 'error', message: 'the handover request is no longer there' }
     }
 
-    // The claim went away while we were waiting. Nobody holds the book, so
-    // there is nothing left to wait for and nothing to take it from.
-    //
-    // This is the closed-a-moment-ago case: Draftline was shut over there, its
-    // claim was deleted, and the deletion is only now arriving. Nothing is
-    // running to answer the request or to stamp what it has, so without this
-    // the wait would sit there until the writer gave up — even though the book
-    // has been free the whole time.
+    // A released claim ends the wait because the requester is no longer taking over from a holder.
     if (!status.answered && !status.held_elsewhere) {
       if (++released >= 2) return { status: 'released' }
     } else {
@@ -115,17 +96,7 @@ export async function waitForHandover(path: string, watch: HandoverWatch): Promi
     }
 
     const waited = Date.now() - started
-    // Silence runs out; an answer does not. A refusal is an answer and ends the
-    // wait on its own, and a grant means the book is coming, however long its
-    // sync client takes over a hundred megabytes. Only nothing at all expires.
-    //
-    // And running out of silence is not enough on its own. A machine that never
-    // answers is a machine that is RUNNING with nobody in front of it — an
-    // unattended one stops heartbeating and its claim goes stale, which raises
-    // no question in the first place. So it was recently writing, and the copy
-    // here has to be shown to be the one it last wrote before taking the book
-    // can be safe. can_take_over is that check, made against the fingerprint the
-    // holder stamps into its claim the moment it sees the request.
+    // Only an unanswered request times out, and an unattended takeover still requires a matching fingerprint.
     if (!status.answered && waited >= GIVE_UP && status.can_take_over) {
       return { status: 'unanswered' }
     }

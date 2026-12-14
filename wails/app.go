@@ -22,8 +22,6 @@ import (
 	"github.com/zalando/go-keyring"
 )
 
-// ── Backup System ───────────────────────────────────────────────────────────
-// Thin wrappers around backup package. See internal/backup/ for implementation.
 
 // ListBackups returns available backups for the current file.
 func (a *App) ListBackups() []types.BackupInfo {
@@ -42,10 +40,7 @@ const AppVersion = "1.1.02827"
 type App struct {
 	ctx context.Context
 
-	// stateMu guards currentFile and settings, which are read and written from
-	// multiple Wails-bound goroutines (open/save/import paths, AI dispatch,
-	// getters). Critical sections stay small: callers snapshot the values they
-	// need under the lock and release it before doing any I/O or HTTP work.
+	// stateMu guards currentFile and settings across concurrent Wails calls.
 	stateMu     sync.RWMutex
 	currentFile string
 	settings    types.AppSettings
@@ -55,9 +50,7 @@ type App struct {
 	aiBusy        bool               // true while the single AI-request slot is held
 	aiGen         uint64             // generation counter; guards stale releases
 
-	// analysisMu is the backend single-flight boundary shared by automatic
-	// analysis and manual character/relationship rebuilds. Frontend guards are
-	// insufficient because these are separate Wails entry points.
+	// analysisMu serializes automatic analysis and manual character or relationship rebuilds.
 	analysisMu sync.Mutex
 
 	// plugins is the plugin-platform host: discovered installs plus the
@@ -73,24 +66,16 @@ type App struct {
 	// device holds the cross-device claim (see devicelock.go).
 	device deviceClaim
 
-	// covers holds edition cover art (see cover.go). Image bytes are here and
-	// not on types.BookData, which crosses the Wails bridge as JSON on every
-	// autosave. Usable as a zero value.
+	// Keep edition cover bytes out of BookData to avoid transferring them on every autosave.
 	covers coverCache
 
-	// recentThumbs holds start-screen cover art already read out of an
-	// archive (see recentcover.go). Usable as a zero value.
+	// recentThumbs caches previously read start-screen cover art.
 	recentThumbs recentCoverCache
 
-	// snapshots holds frozen manuscripts that have not reached the project
-	// file yet (see snapshot.go). Frozen text is a whole novel and stays off
-	// types.BookData for the same reason cover art does. Usable as a zero
-	// value.
+	// Keep unsaved snapshot content outside BookData so it stays off the Wails bridge.
 	snapshots snapshotCache
 
-	// API key state. The key lives in the OS keyring; legacyAPIKey holds a
-	// plaintext key only on machines where no keyring is available, so users
-	// there don't lose AI access.
+	// Use the OS keyring for the API key with a plaintext fallback when no keyring is available.
 	apiKeyMu     sync.Mutex
 	apiKeyCache  string
 	apiKeyLoaded bool
@@ -175,8 +160,6 @@ func (a *App) CancelRewrite() {
 	}
 }
 
-// ── Character Indexing ────────────────────────────────────────────────────────
-// Thin wrappers around indexing package. See internal/indexing/ for implementation.
 
 // IndexBook runs the two-phase character pipeline: mention extraction over
 // every chapter, then entity resolution ("Ruiz", "Officer Ruiz", "Carlos Ruiz"
@@ -324,9 +307,7 @@ func NewApp() *App {
 func (a *App) startup(ctx context.Context) {
 	a.ctx = ctx
 	raw := a.loadSettingsFromDisk()
-	// One-time migration: move a plaintext key from settings.json into the OS
-	// keyring. The plaintext copy is only removed after the keyring accepts
-	// the key; if no keyring is available the key stays put so it isn't lost.
+	// Remove the plaintext settings key only after migration to the OS keyring succeeds.
 	if raw.AIAPIKey != "" {
 		if err := keyring.Set(keyringService, keyringAccount, raw.AIAPIKey); err == nil {
 			stripped := raw
@@ -348,8 +329,7 @@ func (a *App) startup(ctx context.Context) {
 
 	a.initPlugins(pluginDevDir(os.Args[1:]))
 
-	// Best-effort per-user file associations (Windows HKCU; no-op elsewhere).
-	// Off the startup path — registry writes must never delay first paint.
+	// Register per-user file associations asynchronously to avoid delaying first paint.
 	go func() {
 		if err := registerFileAssociations(); err != nil {
 			log.Printf("file association registration failed: %v", err)
@@ -357,8 +337,6 @@ func (a *App) startup(ctx context.Context) {
 	}()
 }
 
-// ── Export Functions ─────────────────────────────────────────────────────────
-// Thin wrappers around export package. See internal/export/ for implementation.
 
 // ExportEPUB exports the book to EPUB format.
 func (a *App) ExportEPUB(book types.BookData, options types.EPUBOptions) types.ExportResult {
@@ -502,8 +480,7 @@ func (a *App) RewriteText(html string, mode string, styleOptionsJson string, pro
 		}
 	}
 
-	// Diff format: for targeted per-paragraph edits, ask the model to return ONLY
-	// changed paragraphs. This cuts output tokens by ~80% for typical chapters.
+	// Request changed paragraphs only to reduce the size of the diff response.
 	useDiffFormat := mode == "line_edit" || mode == "copy_edit" || mode == "smooth"
 
 	system := ai.BuildSystemPrompt(mode, s.ProseGuide, styleOpts, s.SpellLanguage)

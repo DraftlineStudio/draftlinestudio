@@ -1,7 +1,6 @@
 package main
 
-// The cross-device claim on the open book. instancelock covers this machine;
-// booklock covers the others. See internal/booklock.
+// The device lock tracks the cross-device claim for the open book.
 
 import (
 	"errors"
@@ -30,8 +29,7 @@ type deviceClaim struct {
 	// time the watch looks, and a second request from the same application is
 	// still a second request.
 	announced string
-	// dispossessed counts consecutive looks that found somebody else's claim,
-	// and records whether the writer has been told. See watchForDispossession.
+	// dispossessed tracks consecutive observations of another claim and whether the writer was notified.
 	dispossessed int
 	stoodDown    bool
 	// lastIgnored is the last reason a takeover request was passed over, so the
@@ -43,9 +41,7 @@ type deviceClaim struct {
 	stamped string
 }
 
-// sessionID identifies this run of the application. A claim carrying it is
-// recognised as ours rather than stolen from a stranger, which matters when a
-// book is closed and reopened without the process restarting.
+// sessionID identifies this application run across book closes and reopens.
 var sessionID = time.Now().UTC().Format("20060102T150405.000000000")
 
 func (a *App) deviceIdentity() booklock.Identity {
@@ -95,9 +91,7 @@ func (a *App) OpenBookAsCopy(path string) (types.BookData, error) {
 
 	b, err := a.openBook(copyPath)
 	if err != nil {
-		// Nothing was opened, so the half-made copy is litter. Leaving it
-		// would put a second file beside the author's book with no
-		// explanation of where it came from.
+		// Remove the incomplete copy if opening the fork failed.
 		_ = os.Remove(copyPath)
 		return types.BookData{}, err
 	}
@@ -141,9 +135,7 @@ func (a *App) claimDeviceLock(path, bookID string) {
 
 	lock, previous, err := booklock.Force(path, bookID, a.deviceIdentity())
 	if err != nil {
-		// A folder that will not take a sidecar is not a reason to stop
-		// somebody working. They lose the warning, which is what they had
-		// before this existed.
+		// Continue opening when the location cannot store a device claim.
 		log.Printf("book claim unavailable (continuing without): %v", err)
 		return
 	}
@@ -166,8 +158,7 @@ func (a *App) claimDeviceLock(path, bookID string) {
 	go func() {
 		beat := time.NewTicker(booklock.HeartbeatEvery)
 		defer beat.Stop()
-		// The heartbeat is minutes because nothing waits on it. The takeover
-		// watch is seconds because a writer at the other machine is.
+		// Poll takeover requests more frequently than idle heartbeats because a writer is waiting.
 		watch := time.NewTicker(takeoverWatchEvery)
 		defer watch.Stop()
 		for {
@@ -195,8 +186,7 @@ func (a *App) claimDeviceLock(path, bookID string) {
 					return
 				}
 				if err := held.Heartbeat(); err != nil {
-					// The folder went away, or a sync client is holding the
-					// file. Worth a line; not worth interrupting anybody.
+					// Log a heartbeat write failure without interrupting the writer.
 					log.Printf("book claim heartbeat failed: %v", err)
 				}
 			}

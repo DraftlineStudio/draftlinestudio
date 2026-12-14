@@ -132,3 +132,7 @@ One: `golang.org/x/image` (tiff, draw; bmp and webp for input tolerance). Its
 only requirement is `x/text`, already direct at a higher version, so the module
 graph grew by exactly one line. `CGO_ENABLED=0` is unchanged and unchallenged —
 every cgo imaging library is disqualified by it, `mozjpeg` included.
+
+## Pending asset acknowledgement
+
+The archive writer reports the member names it actually wrote so the caller can clear acknowledged pending assets. It writes replacement assets before passthrough to claim their member names and skips superseded copies from the old archive.

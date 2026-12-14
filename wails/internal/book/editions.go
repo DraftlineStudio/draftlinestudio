@@ -7,11 +7,7 @@ import (
 	"draftline/internal/types"
 )
 
-// editionsDataVersion is the version of editions/index.json this build reads
-// and writes. It is checked through requireArchiveVersion, which refuses an
-// unknown version outright: an author who registers editions in a newer
-// Draftline and then opens the project here must not have that record read
-// loosely and written back over.
+// editionsDataVersion identifies the supported edition index format.
 const editionsDataVersion = 1
 
 // editionsIndexFile is the archive member the publishing record lives in.

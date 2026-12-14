@@ -213,10 +213,7 @@ func (e *Engine) wordConfigLocked() *speller.WordConfig {
 // LintBlocks lints each submitted block and returns issues with UTF-16
 // offsets into the block text as it was sent.
 func (e *Engine) LintBlocks(req types.LintRequest) types.LintResponse {
-	// The epoch is read before the config: a bump that lands mid-request then
-	// makes this response look stale, and the client re-lints. Read after, the
-	// response could carry results from the old config under the new epoch,
-	// and the client would cache them as current.
+	// Read the epoch before the configuration so concurrent updates invalidate outdated diagnostics.
 	epoch := e.epoch.Load()
 	e.mu.RLock()
 	grammar, style, spell := e.grammarEnabled, e.styleEnabled, e.spellEnabled

@@ -160,3 +160,7 @@ callback PCM, waveform integrity, and serialized sequential latency on Windows.
 - Player UI: wails/frontend/src/components/editor/readaloud/
 - Cast persistence: wails/internal/types/book.go (ReadAloudCast), wails/internal/book/{save,open}.go
 - Highlighting: wails/frontend/src/extensions/ReadAloud.ts
+
+## Quotation scanning
+
+Read Aloud attribution and the Go dialogue pipeline each scan sentence quotation structure. Keep the scanners aligned when changing quote boundaries so frontend attribution and backend analysis agree.
